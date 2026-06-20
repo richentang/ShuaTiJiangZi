@@ -43,12 +43,7 @@ Page({
       { name: '计算机科学与技术', theme: 'peach', iconClass: 'category-chip' },
       { name: '人工智能', theme: 'blue', iconClass: 'category-ai' },
       { name: '电子信息工程', theme: 'green', iconClass: 'category-circuit' }
-    ],
-    showCreate: false,
-    form: {
-      name: '',
-      description: ''
-    }
+    ]
   },
 
   onShow() {
@@ -127,63 +122,6 @@ Page({
       activeTab: 'hot',
       searchKeyword: name,
       filteredBanks: filterBanks(this.data.banks, name)
-    })
-  },
-
-  openCreate() {
-    this.setData({
-      showCreate: true,
-      form: {
-        name: '',
-        description: ''
-      }
-    })
-  },
-
-  closeCreate() {
-    this.setData({
-      showCreate: false
-    })
-  },
-
-  onNameInput(event) {
-    this.setData({
-      'form.name': event.detail
-    })
-  },
-
-  onDescInput(event) {
-    this.setData({
-      'form.description': event.detail
-    })
-  },
-
-  createBank() {
-    const name = String(this.data.form.name || '').trim()
-    const description = String(this.data.form.description || '').trim()
-
-    if (!name) {
-      wx.showToast({
-        title: '请输入题库名称',
-        icon: 'none'
-      })
-      return
-    }
-
-    storage.upsertBank({
-      name: name,
-      description: description,
-      questionCount: 0
-    })
-
-    this.setData({
-      showCreate: false
-    })
-    this.loadBanks()
-
-    wx.showToast({
-      title: '创建成功',
-      icon: 'success'
     })
   },
 

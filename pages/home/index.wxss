@@ -120,11 +120,12 @@
   box-shadow: 0 8rpx 22rpx rgba(23, 32, 51, 0.16);
 }
 
-.mini-card.memory {
+.mini-card.favorite {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  background: linear-gradient(180deg, #FFF8E8 0%, #FFFFFF 100%);
 }
 
 .mini-title {
@@ -165,28 +166,12 @@
   background: #FFF5E3;
 }
 
-.mini-icon.cards {
-  position: relative;
+.mini-icon.star-wrap {
+  width: 72rpx;
+  height: 72rpx;
   margin-bottom: 10rpx;
-}
-
-.card-piece {
-  position: absolute;
-  width: 42rpx;
-  height: 54rpx;
-  border-radius: 6rpx;
-}
-
-.card-piece.yellow {
-  left: 0;
-  transform: rotate(-13deg);
-  background: #FFD95B;
-}
-
-.card-piece.green {
-  right: 0;
-  transform: rotate(10deg);
-  background: #25D17C;
+  border-radius: 22rpx;
+  background: #FFF1C2;
 }
 
 .data-box {
@@ -307,7 +292,7 @@
 }
 
 .tab-item.active::after {
-  content: "";
+  content: '';
   position: absolute;
   left: 0;
   bottom: -10rpx;
@@ -354,6 +339,20 @@
   padding: 18rpx 22rpx;
   border-radius: 18rpx;
   background: #FFFFFF;
+}
+
+.swipe-delete-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 160rpx;
+  min-height: 128rpx;
+  margin-bottom: 16rpx;
+  border-radius: 18rpx;
+  color: #FFFFFF;
+  background: #E85B5B;
+  font-size: 28rpx;
+  font-weight: 800;
 }
 
 .recent-name {

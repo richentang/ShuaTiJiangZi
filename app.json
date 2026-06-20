@@ -4,6 +4,7 @@
     "pages/bank/index",
     "pages/upload/index",
     "pages/import-draft/index",
+    "pages/favorites/index",
     "pages/quiz/index",
     "pages/recite/index",
     "pages/review/index",

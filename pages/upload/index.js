@@ -28,13 +28,18 @@ function stripExt(fileName) {
 }
 
 function buildDraftPayload(page, parsed) {
+  const settings = storage.getSettings()
+  const targetBankId = settings.uploadBankId || ''
+  const targetBank = targetBankId ? storage.getBankById(targetBankId) : null
+
   return {
     id: storage.createId('draft'),
     sourceText: page.data.importText,
-    targetBankId: '',
-    targetBankName: '',
+    targetBankId: targetBank ? targetBank.id : '',
+    targetBankName: targetBank ? targetBank.name : '',
     bank: Object.assign({}, parsed.bank, {
-      name: page.data.suggestedBankName || parsed.bank.name
+      name: targetBank ? targetBank.name : (page.data.suggestedBankName || parsed.bank.name),
+      description: targetBank ? (targetBank.description || '') : (parsed.bank.description || '')
     }),
     questions: parsed.questions.map(function (question, index) {
       return Object.assign({}, question, {
@@ -86,6 +91,9 @@ Page({
     this.setData({
       importText: '',
       suggestedBankName: ''
+    })
+    storage.saveSettings({
+      uploadBankId: ''
     })
   },
 

@@ -11,6 +11,10 @@ function getQuestionIdsFromWrongBook() {
   })
 }
 
+function getFavoriteQuestionIds() {
+  return storage.getFavoriteQuestions()
+}
+
 function extractOptionLetters(value) {
   const text = trim(Array.isArray(value) ? value.join('') : value).toUpperCase()
   const letters = text.match(/[A-H]/g) || []
@@ -292,6 +296,15 @@ Page({
       bank = {
         id: 'wrong',
         name: '错题复习'
+      }
+    } else if (mode === 'favorite') {
+      const ids = getFavoriteQuestionIds()
+      questions = storage.getQuestions().filter(function (question) {
+        return ids.indexOf(question.id) > -1
+      })
+      bank = {
+        id: 'favorite',
+        name: '收藏复刷'
       }
     } else {
       bank = storage.getBankById(options.bankId)
@@ -622,9 +635,12 @@ Page({
           return
         }
 
-        const url = this.data.mode === 'wrong'
-          ? '/pages/quiz/index?mode=wrong'
-          : '/pages/quiz/index?bankId=' + this.data.bankId
+        let url = '/pages/quiz/index?bankId=' + this.data.bankId
+        if (this.data.mode === 'wrong') {
+          url = '/pages/quiz/index?mode=wrong'
+        } else if (this.data.mode === 'favorite') {
+          url = '/pages/quiz/index?mode=favorite'
+        }
 
         wx.redirectTo({
           url: url

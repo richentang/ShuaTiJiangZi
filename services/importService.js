@@ -78,6 +78,17 @@ function normalizeImportLine(line) {
     .trim()
 }
 
+function normalizeImportedQuestionText(text) {
+  return normalizeText(String(text || ''))
+    .replace(/[（(]\s*[)）]/g, '____')
+    .replace(/([。！？；;])(?=\d+[\.．、:：)）]\s*)/g, '$1\n')
+    .replace(/([。！？；;])(?=[A-H][\.．、)）]\s*)/g, '$1\n')
+    .replace(/(答案\s*[:：]\s*[A-H对错正确错误]+)\s*(?=\d+[\.．、:：)）]\s*)/g, '$1\n')
+    .replace(/(答案\s*[:：]\s*.+?)\s*(?=解析\s*[:：])/g, '$1\n')
+    .replace(/(解析\s*[:：]\s*.+?)\s*(?=\d+[\.．、:：)）]\s*)/g, '$1\n')
+    .replace(/\n{3,}/g, '\n\n')
+}
+
 function extractDocxText(documentXml) {
   const paragraphs = []
   const paragraphReg = /<w:p[\s\S]*?<\/w:p>/g
@@ -98,7 +109,7 @@ function extractDocxText(documentXml) {
     }
   }
 
-  return normalizeText(paragraphs.join('\n'))
+  return normalizeImportedQuestionText(paragraphs.join('\n'))
 }
 
 function extractPdfText(pdfText) {
@@ -342,9 +353,9 @@ function decodePdfHexString(hexText) {
 }
 
 function normalizePdfText(text) {
-  return repairPdfQuestionText(normalizeText(text)
+  return normalizeImportedQuestionText(repairPdfQuestionText(normalizeText(text)
     .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n'))
+    .replace(/\n{3,}/g, '\n\n')))
 }
 
 function shouldMergePdfLine(previous, current) {

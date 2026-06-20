@@ -1,0 +1,153 @@
+.review-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #FFFFFF;
+  background: linear-gradient(135deg, #2563EB 0%, #5B83FF 100%);
+  box-shadow: 0 24rpx 60rpx rgba(37, 99, 235, 0.24);
+}
+
+.summary-label {
+  font-size: 22rpx;
+  font-weight: 800;
+  opacity: 0.86;
+}
+
+.summary-number {
+  margin-top: 8rpx;
+  font-size: 72rpx;
+  line-height: 1;
+  font-weight: 900;
+}
+
+.summary-desc {
+  margin-top: 12rpx;
+  font-size: 23rpx;
+  opacity: 0.88;
+}
+
+.summary-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 168rpx;
+  height: 78rpx;
+  border-radius: 999rpx;
+  color: var(--app-primary);
+  background: #FFFFFF;
+  font-size: 26rpx;
+  font-weight: 900;
+}
+
+.empty-review {
+  margin-top: 28rpx;
+  padding: 76rpx 34rpx;
+  text-align: center;
+}
+
+.empty-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 136rpx;
+  height: 136rpx;
+  margin: 0 auto 28rpx;
+  border-radius: 44rpx;
+  color: var(--app-primary);
+  background: var(--app-primary-soft);
+}
+
+.empty-title {
+  margin-bottom: 12rpx;
+  font-size: 32rpx;
+  font-weight: 900;
+}
+
+.empty-btn {
+  margin-top: 34rpx;
+}
+
+.wrong-list {
+  margin-top: 28rpx;
+}
+
+.list-head {
+  margin-bottom: 18rpx;
+}
+
+.wrong-card {
+  margin-bottom: 22rpx;
+}
+
+.wrong-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18rpx;
+}
+
+.wrong-title {
+  font-size: 30rpx;
+  line-height: 1.58;
+  font-weight: 900;
+  color: var(--app-text);
+}
+
+.wrong-bank {
+  margin-top: 10rpx;
+  font-size: 23rpx;
+  color: var(--app-text-3);
+}
+
+.answer-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16rpx;
+  margin-top: 22rpx;
+}
+
+.favorite-answer-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.answer-block {
+  min-height: 112rpx;
+  padding: 18rpx;
+  border-radius: 22rpx;
+  background: #F8FAFD;
+}
+
+.answer-label {
+  margin-bottom: 8rpx;
+  color: var(--app-text-3);
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.answer-text {
+  color: var(--app-text);
+  font-size: 25rpx;
+  line-height: 1.45;
+  word-break: break-all;
+}
+
+.analysis {
+  margin-top: 18rpx;
+  color: var(--app-text-2);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.remove-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  height: 54rpx;
+  margin-top: 20rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  color: #B91C1C;
+  background: #FEE2E2;
+  font-size: 22rpx;
+  font-weight: 800;
+}

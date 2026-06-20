@@ -21,12 +21,12 @@
       </view>
 
       <view class="mini-grid">
-        <view class="mini-card memory" bindtap="goRecite">
-          <view class="mini-icon cards">
-            <view class="card-piece yellow"></view>
-            <view class="card-piece green"></view>
+        <view class="mini-card favorite" bindtap="goFavorites">
+          <view class="mini-icon star-wrap">
+            <van-icon name="star" size="34rpx" color="#F59E0B" />
           </view>
-          <view class="mini-title">记忆卡</view>
+          <view class="mini-title small">收藏夹</view>
+          <view class="mini-desc">已收藏 {{stats.favoriteCount}} 题</view>
         </view>
         <view class="mini-card bank" bindtap="goBank">
           <view class="mini-icon book"><van-icon name="records" size="34rpx" /></view>
@@ -36,7 +36,7 @@
         <view class="mini-card review" bindtap="goReview">
           <view class="mini-icon rotate"><van-icon name="replay" size="32rpx" /></view>
           <view class="mini-title small">错题复习</view>
-          <view class="mini-desc">攻克薄弱点</view>
+          <view class="mini-desc">攻克薄弱环节</view>
         </view>
         <view class="mini-card data" bindtap="goProfile">
           <view class="data-box">
@@ -83,13 +83,16 @@
     </view>
 
     <view wx:else class="recent-list">
-      <view wx:for="{{recentList}}" wx:key="id" class="recent-card" data-id="{{item.id}}" bindtap="startPractice">
-        <view>
-          <view class="recent-name">{{item.name}}</view>
-          <view class="recent-desc">{{item.count}} 道题 · 继续练习</view>
+      <van-swipe-cell wx:for="{{recentList}}" wx:key="id" right-width="160">
+        <view class="recent-card" data-id="{{item.id}}" bindtap="startPractice">
+          <view>
+            <view class="recent-name">{{item.name}}</view>
+            <view class="recent-desc">{{item.count}} 道题 · 继续练习</view>
+          </view>
+          <van-icon name="arrow" color="#9AA4B2" />
         </view>
-        <van-icon name="arrow" color="#9AA4B2" />
-      </view>
+        <view slot="right" class="swipe-delete-btn" data-id="{{item.id}}" catchtap="deleteBank">删除</view>
+      </van-swipe-cell>
     </view>
   </view>
 </view>

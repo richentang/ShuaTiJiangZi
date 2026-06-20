@@ -9,15 +9,15 @@ function startOfDay(date) {
 function getGreeting() {
   const hour = new Date().getHours()
   if (hour < 6) {
-    return '夜深了，轻量复习一下'
+    return '夜深了，轻量复习一会儿吧'
   }
   if (hour < 12) {
-    return '早上好，开始今日练习'
+    return '早上好，开始今天的练习'
   }
   if (hour < 18) {
     return '下午好，继续保持节奏'
   }
-  return '晚上好，巩固今天所学'
+  return '晚上好，巩固今天的收获'
 }
 
 function getWeekDays() {
@@ -51,6 +51,10 @@ function sumTodayMinutes(records) {
   return Math.ceil(duration / 60)
 }
 
+function getFavoriteCount() {
+  return storage.getFavoriteQuestions().length
+}
+
 Page({
   data: {
     greeting: '',
@@ -58,16 +62,17 @@ Page({
       bankCount: 0,
       practiceableCount: 0,
       reviewCount: 0,
+      favoriteCount: 0,
       todayMinutes: 0
     },
     weekDays: [],
     recentBank: null,
     hasBank: false,
-    notice: '6月18日更新“湖北恩施学院2026-病原生物学”题库',
+    notice: '6月8日更新“湖北恩施学院 2026 病原生物学”题库',
     banners: [
       {
         id: 'banner-ai',
-        title: 'AI导入 · 重磅未来',
+        title: 'AI 导入 · 重装未来',
         desc: '预留轮播图位，后续可替换为运营图片',
         image: ''
       },
@@ -132,6 +137,7 @@ Page({
         bankCount: banks.length,
         practiceableCount: questions.length,
         reviewCount: wrongQuestions.length,
+        favoriteCount: getFavoriteCount(),
         todayMinutes: sumTodayMinutes(records)
       },
       weekDays: weekDays,
@@ -171,17 +177,32 @@ Page({
     })
   },
 
-  goRecite() {
-    if (!this.data.hasBank) {
-      wx.showToast({
-        title: '请先创建题库',
-        icon: 'none'
-      })
-      return
-    }
-
+  goFavorites() {
     wx.navigateTo({
-      url: '/pages/recite/index?bankId=' + this.data.recentBank.id
+      url: '/pages/favorites/index'
+    })
+  },
+
+  deleteBank(event) {
+    const bankId = event.currentTarget.dataset.id
+    const page = this
+
+    wx.showModal({
+      title: '删除题库',
+      content: '题库和题目会一起删除，是否继续？',
+      confirmColor: '#EF4444',
+      success: function (res) {
+        if (!res.confirm) {
+          return
+        }
+
+        storage.removeBank(bankId)
+        page.loadHomeData()
+        wx.showToast({
+          title: '已删除',
+          icon: 'success'
+        })
+      }
     })
   },
 

@@ -318,12 +318,57 @@ function normalizeSectionName(line) {
     .replace(/\s+/g, '')
 }
 
+function normalizeSectionToken(line) {
+  return trim(line)
+    .replace(/^[\dA-Za-z\u4e00-\u9fa5]+[\s、,，.．:：;；()（）_-]*/, '')
+    .replace(/[\s、,，.．:：;；()（）_-]+$/g, '')
+    .replace(/\s+/g, '')
+}
+
+function hasSectionKeyword(text, keywords) {
+  const value = normalizeSectionToken(text)
+
+  return keywords.some(function (keyword) {
+    return value === keyword || value.indexOf(keyword) > -1
+  })
+}
+
 function resolveSection(line) {
   const text = normalizeSectionName(line)
 
-  return SECTION_RULES.find(function (rule) {
+  const exactMatch = SECTION_RULES.find(function (rule) {
     return rule.pattern.test(text)
-  }) || null
+  })
+
+  if (exactMatch) {
+    return exactMatch
+  }
+
+  if (hasSectionKeyword(line, ['单选题', '多选题', '选择题'])) {
+    return { kind: 'choice', label: '选择题' }
+  }
+
+  if (hasSectionKeyword(line, ['判断题'])) {
+    return { kind: 'judge', label: '判断题' }
+  }
+
+  if (hasSectionKeyword(line, ['填空题', '完形填空', '选词填空'])) {
+    return { kind: 'fill', label: '填空题' }
+  }
+
+  if (hasSectionKeyword(line, ['名词解释'])) {
+    return { kind: 'term', label: '名词解释' }
+  }
+
+  if (hasSectionKeyword(line, ['简答题', '简述题', '问答题', '论述题', '主观题'])) {
+    return { kind: 'essay', label: '简答题' }
+  }
+
+  if (hasSectionKeyword(line, ['阅读题', '案例分析题', '材料题'])) {
+    return { kind: 'reading', label: '阅读题' }
+  }
+
+  return null
 }
 
 function isQuestionLine(line) {
@@ -422,6 +467,7 @@ function splitInlineJudgeAnswer(title) {
 }
 
 function splitInlineFillAnswers(title) {
+  const placeholderMatches = trim(title).match(/[（(]\s*[)）]/g) || []
   const answers = []
   const nextTitle = trim(title).replace(/[（(]([^()（）]{1,80})[)）]/g, function (whole, inner) {
     const value = trim(inner)
@@ -435,7 +481,8 @@ function splitInlineFillAnswers(title) {
 
   return {
     title: trim(nextTitle),
-    answers: answers
+    answers: answers,
+    placeholderCount: Math.max(answers.length, placeholderMatches.length)
   }
 }
 
@@ -761,6 +808,23 @@ function shouldStartQuestionWithoutNumber(section, line) {
   return true
 }
 
+function isFillQuestionTitleLine(line) {
+  if (!trim(line)) {
+    return false
+  }
+
+  if (parseMetaLine(line, ANSWER_KEYS) !== null || parseMetaLine(line, ANALYSIS_KEYS) !== null) {
+    return false
+  }
+
+  if (resolveSection(line) || resolveTemplateSection(line)) {
+    return false
+  }
+
+  const fillInfo = splitInlineFillAnswers(cleanQuestionTitle(line))
+  return fillInfo.answers.length > 0 || fillInfo.placeholderCount > 0 || /_{2,}/.test(line)
+}
+
 function shouldAutoCloseQuestion(section, block, line) {
   if (!section || !block) {
     return false
@@ -780,6 +844,14 @@ function shouldAutoCloseQuestion(section, block, line) {
     }
 
     return block.options.length > 0 && (block.answerLines.length > 0 || block.inlineAnswers.length > 0)
+  }
+
+  if (section.kind === 'fill') {
+    if (!isFillQuestionTitleLine(line)) {
+      return false
+    }
+
+    return block.inlineAnswers.length > 0 || block.answerLines.length > 0 || block.analysisLines.length > 0
   }
 
   return false
@@ -815,15 +887,37 @@ function fallbackParseLooseQuestions(text) {
     }
 
     const answerText = trim(currentQuestion.answerLines.join('\n'))
+    const rawTitle = trim(currentQuestion.titleLines.join('\n'))
+    const fillInfo = splitInlineFillAnswers(rawTitle)
+    const blankAnswers = fillInfo.answers.length ? fillInfo.answers : (answerText ? splitBlankAnswers(answerText) : [])
+    let detectedType = currentQuestion.options.length ? QUESTION_TYPES.SINGLE : QUESTION_TYPES.ESSAY
+    let detectedAnswer = currentQuestion.options.length ? extractOptionLetters(answerText) : answerText
+    let detectedTypeLabel = currentQuestion.options.length ? '选择题' : '问答题'
+    let detectedBlankCount = 0
+
+    if (!currentQuestion.options.length) {
+      if (blankAnswers.length || fillInfo.placeholderCount > 0 || /_{2,}/.test(rawTitle)) {
+        detectedType = QUESTION_TYPES.FILL
+        detectedAnswer = blankAnswers
+        detectedTypeLabel = '填空题'
+        detectedBlankCount = blankAnswers.length || fillInfo.placeholderCount
+      } else if (normalizeJudgeAnswer(answerText)) {
+        detectedType = QUESTION_TYPES.JUDGE
+        detectedAnswer = normalizeJudgeAnswer(answerText)
+        detectedTypeLabel = '判断题'
+      }
+    }
+
     const question = normalizeQuestion({
       id: createQuestionId(),
-      title: trim(currentQuestion.titleLines.join('\n')),
+      title: detectedType === QUESTION_TYPES.FILL ? fillInfo.title : rawTitle,
       options: currentQuestion.options.slice(),
-      answer: currentQuestion.options.length ? extractOptionLetters(answerText) : answerText,
+      answer: detectedAnswer,
       answerText: answerText,
       analysis: trim(currentQuestion.analysisLines.join('\n')),
-      type: currentQuestion.options.length ? QUESTION_TYPES.SINGLE : QUESTION_TYPES.ESSAY,
-      typeLabel: currentQuestion.options.length ? '选择题' : '问答题',
+      type: detectedType,
+      typeLabel: detectedTypeLabel,
+      blankCount: detectedBlankCount,
       sort: questions.length
     }, '', questions.length)
 
@@ -893,7 +987,7 @@ function fallbackParseLooseQuestions(text) {
       return
     }
 
-    if (currentSection.kind === 'choice' && appendImplicitChoiceOption(currentQuestion, line)) {
+    if (currentQuestion.options.length && appendImplicitChoiceOption(currentQuestion, line)) {
       return
     }
 
@@ -943,6 +1037,30 @@ function resolveTemplateSection(line) {
     return { kind: 'reading', label: '阅读题' }
   }
 
+  if (hasSectionKeyword(line, ['单选题', '多选题', '选择题'])) {
+    return { kind: 'choice', label: '选择题' }
+  }
+
+  if (hasSectionKeyword(line, ['判断题'])) {
+    return { kind: 'judge', label: '判断题' }
+  }
+
+  if (hasSectionKeyword(line, ['填空题', '完形填空', '选词填空'])) {
+    return { kind: 'fill', label: '填空题' }
+  }
+
+  if (hasSectionKeyword(line, ['名词解释'])) {
+    return { kind: 'term', label: '名词解释' }
+  }
+
+  if (hasSectionKeyword(line, ['简答题', '简述题', '论述题', '问答题', '主观题'])) {
+    return { kind: 'essay', label: '简答题' }
+  }
+
+  if (hasSectionKeyword(line, ['阅读题', '案例分析题', '材料题'])) {
+    return { kind: 'reading', label: '阅读题' }
+  }
+
   return null
 }
 
@@ -979,7 +1097,7 @@ function buildQuestionFromTemplateBlock(block, index) {
 
 function parseTemplateQuestionText(text, options) {
   const config = options || {}
-  const lines = normalizeLineBreaks(text).split('\n').map(normalizeDocumentLine)
+  const lines = tokenizeLines(text)
   const questions = []
   let currentSection = null
   let currentQuestion = null
@@ -1048,9 +1166,20 @@ function parseTemplateQuestionText(text, options) {
         return
       }
 
+      if (shouldStartQuestionWithoutNumber(currentSection, line)) {
+        currentQuestion = createQuestionBlock(currentSection, line)
+        return
+      }
+
       if (currentSection.kind === 'term' || currentSection.kind === 'essay') {
         currentQuestion = createQuestionBlock(currentSection, line)
       }
+      return
+    }
+
+    if (shouldAutoCloseQuestion(currentSection, currentQuestion, line)) {
+      pushCurrentQuestion()
+      currentQuestion = createQuestionBlock(currentSection, line)
       return
     }
 
@@ -1086,6 +1215,10 @@ function parseTemplateQuestionText(text, options) {
 
     if (currentQuestion.capture === 'analysis') {
       currentQuestion.analysisLines.push(line)
+      return
+    }
+
+    if (currentSection.kind === 'choice' && appendImplicitChoiceOption(currentQuestion, line)) {
       return
     }
 

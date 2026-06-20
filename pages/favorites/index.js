@@ -1,0 +1,105 @@
+const storage = require('../../utils/storage')
+const questionUtil = require('../../utils/question')
+
+function formatDate(timestamp) {
+  if (!timestamp) {
+    return ''
+  }
+
+  const date = new Date(timestamp)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hour = String(date.getHours()).padStart(2, '0')
+  const minute = String(date.getMinutes()).padStart(2, '0')
+  return month + '-' + day + ' ' + hour + ':' + minute
+}
+
+Page({
+  data: {
+    favoriteItems: [],
+    stats: {
+      total: 0,
+      single: 0,
+      fill: 0,
+      essay: 0
+    }
+  },
+
+  onShow() {
+    storage.initStorage()
+    this.loadFavorites()
+  },
+
+  onPullDownRefresh() {
+    this.loadFavorites()
+    wx.stopPullDownRefresh()
+  },
+
+  loadFavorites() {
+    const favoriteIds = storage.getFavoriteQuestions()
+    const banks = storage.getBanks()
+    const items = favoriteIds.map(function (questionId) {
+      const question = storage.getQuestionById(questionId)
+      if (!question) {
+        return null
+      }
+
+      const bank = banks.find(function (item) {
+        return item.id === question.bankId
+      })
+      const decoratedQuestion = questionUtil.decorateQuestion(question)
+
+      return {
+        id: question.id,
+        bankId: question.bankId,
+        bankName: bank ? bank.name : '未知题库',
+        typeText: decoratedQuestion.typeText,
+        title: decoratedQuestion.title || question.title,
+        answer: decoratedQuestion.answerText || question.answer || '暂无答案',
+        analysis: question.analysis,
+        updatedText: formatDate(question.updatedAt || question.createdAt)
+      }
+    }).filter(Boolean)
+
+    this.setData({
+      favoriteItems: items,
+      stats: {
+        total: items.length,
+        single: items.filter(function (item) { return item.typeText === '选择题' }).length,
+        fill: items.filter(function (item) { return item.typeText === '填空题' }).length,
+        essay: items.filter(function (item) { return item.typeText === '简答题' }).length
+      }
+    })
+  },
+
+  startPractice() {
+    if (!this.data.favoriteItems.length) {
+      wx.showToast({
+        title: '暂无收藏题目',
+        icon: 'none'
+      })
+      return
+    }
+
+    wx.navigateTo({
+      url: '/pages/quiz/index?mode=favorite'
+    })
+  },
+
+  removeFavorite(event) {
+    const questionId = event.currentTarget.dataset.id
+    storage.toggleFavorite(questionId)
+    this.loadFavorites()
+
+    wx.showToast({
+      title: '已取消收藏',
+      icon: 'success'
+    })
+  },
+
+  goUpload() {
+    wx.navigateTo({
+      url: '/pages/upload/index'
+    })
+  }
+})

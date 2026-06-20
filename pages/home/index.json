@@ -3,5 +3,7 @@
   "navigationStyle": "custom",
   "enablePullDownRefresh": true,
   "backgroundColor": "#F6F7FB",
-  "usingComponents": {}
+  "usingComponents": {
+    "van-swipe-cell": "/miniprogram_npm/@vant/weapp/swipe-cell/index"
+  }
 }
