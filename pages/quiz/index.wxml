@@ -6,24 +6,20 @@
   </view>
 
   <block wx:else>
-    <view class="quiz-top">
-      <view>
-        <view class="quiz-bank">{{bank.name}}</view>
-        <view class="tiny-text">{{currentIndex + 1}} / {{questions.length}}</view>
-      </view>
-      <button class="favorite-btn {{favorite ? 'active' : ''}}" bindtap="toggleFavorite">
-        <van-icon name="{{favorite ? 'star' : 'star-o'}}" size="36rpx" />
-      </button>
+    <view class="quiz-header">
+      <view class="quiz-bank">{{bank.name}}</view>
+      <view class="quiz-progress">{{progressText}}</view>
     </view>
 
     <van-progress percentage="{{progress}}" stroke-width="8" show-pivot="{{false}}" />
 
-    <view class="app-card hero-card question-panel">
-      <view class="question-meta">
-        <view class="pill">{{currentQuestion.typeText}}</view>
-        <view class="tiny-text">{{currentQuestion.difficulty}}</view>
-      </view>
+    <view class="quiz-type-row">
+      <view class="quiz-order">{{currentIndex + 1}}.</view>
+      <view class="pill quiz-type-pill">{{currentQuestion.typeText}}</view>
+      <view class="tiny-text">{{currentQuestion.difficulty}}</view>
+    </view>
 
+    <view class="app-card hero-card question-panel">
       <view wx:if="{{currentQuestion.materialLabel || currentQuestion.materialTitle || currentQuestion.materialContent}}" class="material-card">
         <view wx:if="{{currentQuestion.materialLabel}}" class="material-label">{{currentQuestion.materialLabel}}</view>
         <view wx:if="{{currentQuestion.materialTitle}}" class="material-title">{{currentQuestion.materialTitle}}</view>
@@ -43,21 +39,24 @@
         >
           <view class="option-key">{{option.key}}</view>
           <view class="option-text">{{option.text}}</view>
-          <van-icon wx:if="{{option.correct}}" name="success" size="30rpx" />
-          <van-icon wx:if="{{option.wrong}}" name="cross" size="30rpx" />
+          <van-icon wx:if="{{option.correct}}" name="success" size="30rpx" color="#16A34A" />
+          <van-icon wx:if="{{option.wrong}}" name="cross" size="30rpx" color="#EF4444" />
         </view>
       </view>
 
-      <view wx:elif="{{currentQuestion.type == 'judge'}}" class="judge-row">
+      <view wx:elif="{{currentQuestion.type == 'judge'}}" class="option-list judge-list">
         <view
           wx:for="{{currentQuestion.optionList}}"
           wx:key="key"
           wx:for-item="option"
-          class="judge-item {{option.selected ? 'selected' : ''}} {{option.correct ? 'correct' : ''}} {{option.wrong ? 'wrong' : ''}}"
+          class="option-item judge-item {{option.selected ? 'selected' : ''}} {{option.correct ? 'correct' : ''}} {{option.wrong ? 'wrong' : ''}}"
           data-value="{{option.key}}"
           bindtap="selectOption"
         >
-          {{option.text}}
+          <view class="option-key">{{option.key == '正确' ? 'A' : 'B'}}</view>
+          <view class="option-text">{{option.text}}</view>
+          <van-icon wx:if="{{option.correct}}" name="success" size="30rpx" color="#16A34A" />
+          <van-icon wx:if="{{option.wrong}}" name="cross" size="30rpx" color="#EF4444" />
         </view>
       </view>
 
@@ -90,9 +89,54 @@
       <view class="feedback-analysis">{{result.analysis}}</view>
     </view>
 
-    <button wx:if="{{!submitted}}" class="primary-btn bottom-btn" bindtap="submitAnswer">提交答案</button>
-    <button wx:else class="primary-btn bottom-btn" bindtap="nextQuestion">
-      {{currentIndex + 1 == questions.length ? '完成练习' : '下一题'}}
-    </button>
+    <button wx:if="{{!submitted}}" class="primary-btn submit-btn" bindtap="submitAnswer">提交答案</button>
+
+    <view class="quiz-toolbar">
+      <button class="toolbar-item" bindtap="toggleFavorite">
+        <van-icon name="{{favorite ? 'star' : 'star-o'}}" size="54rpx" color="{{favorite ? '#F59E0B' : '#172033'}}" />
+        <view class="toolbar-text">{{favorite ? '已收藏' : '收藏'}}</view>
+      </button>
+      <button class="toolbar-item" bindtap="openQuestionSheet">
+        <van-icon name="orders-o" size="54rpx" color="#172033" />
+        <view class="toolbar-text">答题卡</view>
+      </button>
+      <button class="toolbar-item" bindtap="prevQuestion">
+        <van-icon name="arrow-left" size="54rpx" color="#172033" />
+        <view class="toolbar-text">上一题</view>
+      </button>
+      <button class="toolbar-item" bindtap="nextQuestion">
+        <van-icon name="arrow" size="54rpx" color="#172033" />
+        <view class="toolbar-text">{{currentIndex + 1 == questions.length ? '完成' : '下一题'}}</view>
+      </button>
+    </view>
   </block>
+
+  <van-popup
+    show="{{showQuestionSheet}}"
+    round
+    position="bottom"
+    custom-style="height: 72vh;"
+    bind:close="closeQuestionSheet"
+  >
+    <view class="sheet-panel">
+      <view class="sheet-head">
+        <view class="sheet-title">答题卡</view>
+        <view class="sheet-desc">蓝色当前题，浅蓝已作答，绿色正确，红色错误</view>
+      </view>
+      <view class="sheet-grid">
+        <view
+          wx:for="{{questionSheetItems}}"
+          wx:key="id"
+          wx:for-item="item"
+          class="sheet-item {{item.status}}"
+          data-index="{{item.index}}"
+          bindtap="jumpToQuestion"
+        >
+          <view>{{item.number}}</view>
+          <van-icon wx:if="{{item.favorite}}" name="star" size="20rpx" color="#F59E0B" />
+        </view>
+      </view>
+      <button class="primary-btn sheet-close-btn" bindtap="closeQuestionSheet">收起答题卡</button>
+    </view>
+  </van-popup>
 </view>

@@ -1,34 +1,194 @@
 const storage = require('../../utils/storage')
 const questionUtil = require('../../utils/question')
 
+function trim(value) {
+  return String(value === undefined || value === null ? '' : value).trim()
+}
+
 function getQuestionIdsFromWrongBook() {
   return storage.getWrongQuestions().map(function (item) {
     return item.questionId
   })
 }
 
-function getInitialAnswerState(question) {
-  if (!question) {
-    return {
-      userAnswer: '',
-      selectedOption: '',
-      selectedOptions: []
+function extractOptionLetters(value) {
+  const text = trim(Array.isArray(value) ? value.join('') : value).toUpperCase()
+  const letters = text.match(/[A-H]/g) || []
+  const unique = []
+
+  letters.forEach(function (letter) {
+    if (unique.indexOf(letter) === -1) {
+      unique.push(letter)
     }
+  })
+
+  return unique
+}
+
+function normalizeJudgeAnswer(value) {
+  const text = trim(value).toLowerCase()
+
+  if (['正确', '对', '√', 'true', 't', 'yes', 'y', '1'].indexOf(text) > -1) {
+    return '正确'
   }
 
-  if (question.type === questionUtil.QUESTION_TYPES.MULTIPLE) {
-    return {
-      userAnswer: '',
-      selectedOption: '',
-      selectedOptions: []
-    }
+  if (['错误', '错', '×', 'false', 'f', 'no', 'n', '0'].indexOf(text) > -1) {
+    return '错误'
   }
 
+  return ''
+}
+
+function isQuestionChoiceLike(question) {
+  return question.type === questionUtil.QUESTION_TYPES.SINGLE ||
+    question.type === questionUtil.QUESTION_TYPES.MULTIPLE
+}
+
+function getQuestionType(question) {
+  return question && question.type
+}
+
+function getInitialAnswerState() {
   return {
     userAnswer: '',
     selectedOption: '',
-    selectedOptions: []
+    selectedOptions: [],
+    submitted: false,
+    result: null,
+    startedAt: 0
   }
+}
+
+function createOptionItem(key, text) {
+  return {
+    key: key,
+    text: trim(text)
+  }
+}
+
+function extractInlineChoiceAnswer(text) {
+  const source = trim(text)
+  let answer = ''
+  let title = source
+
+  const bracketMatch = source.match(/[（(]\s*([A-H]{1,8})\s*[)）]/i)
+  if (bracketMatch) {
+    answer = bracketMatch[1].toUpperCase()
+    title = trim(title.replace(bracketMatch[0], ''))
+  }
+
+  const answerMatch = title.match(/(?:答案|答)\s*[:：]?\s*([A-H]{1,8})\s*$/i)
+  if (answerMatch) {
+    answer = answer || answerMatch[1].toUpperCase()
+    title = trim(title.replace(answerMatch[0], ''))
+  }
+
+  return {
+    title: title,
+    answer: answer
+  }
+}
+
+function splitChoiceQuestionFromTitle(title) {
+  const compact = trim(title).replace(/\s+/g, ' ')
+  const optionStart = compact.search(/A(?:[.．、)）]|(?=[\u4e00-\u9fa5]))/)
+
+  if (optionStart <= 0) {
+    return null
+  }
+
+  const rawHeader = trim(compact.slice(0, optionStart))
+  const rest = trim(compact.slice(optionStart))
+  const starts = []
+  const reg = /([A-H])(?:[.．、)）]|(?=[\u4e00-\u9fa5]))/g
+  let match
+
+  while ((match = reg.exec(rest))) {
+    starts.push({
+      key: match[1],
+      index: match.index
+    })
+  }
+
+  if (starts.length < 2) {
+    return null
+  }
+
+  const header = extractInlineChoiceAnswer(rawHeader)
+  const options = starts.map(function (item, index) {
+    const end = index + 1 < starts.length ? starts[index + 1].index : rest.length
+    const segment = trim(rest.slice(item.index, end))
+    const text = trim(segment.replace(/^([A-H])(?:[.．、)）]?\s*)/, ''))
+
+    return createOptionItem(item.key, text)
+  }).filter(function (item) {
+    return item.text
+  })
+
+  if (options.length < 2) {
+    return null
+  }
+
+  return {
+    title: header.title,
+    answer: header.answer,
+    options: options
+  }
+}
+
+function normalizeQuestionForQuiz(rawQuestion) {
+  const decorated = questionUtil.decorateQuestion(rawQuestion)
+  let title = trim(decorated.title)
+  let answer = decorated.answer
+  let answerText = trim(decorated.answerText)
+  let type = decorated.type
+  let optionList = Array.isArray(decorated.optionList) ? decorated.optionList.slice() : []
+
+  if (!optionList.length) {
+    const parsedChoice = splitChoiceQuestionFromTitle(title)
+
+    if (parsedChoice) {
+      title = parsedChoice.title
+      optionList = parsedChoice.options
+
+      if (!trim(answerText) && parsedChoice.answer) {
+        answerText = parsedChoice.answer
+      }
+
+      if ((!answer || (Array.isArray(answer) && !answer.length)) && parsedChoice.answer) {
+        answer = parsedChoice.answer
+      }
+    }
+  }
+
+  if (optionList.length) {
+    const letters = extractOptionLetters(answerText || answer)
+    type = letters.length > 1 ? questionUtil.QUESTION_TYPES.MULTIPLE : questionUtil.QUESTION_TYPES.SINGLE
+    answer = type === questionUtil.QUESTION_TYPES.MULTIPLE ? letters : (letters[0] || trim(answer))
+    answerText = type === questionUtil.QUESTION_TYPES.MULTIPLE ? letters.join('、') : trim(answer)
+  } else if (normalizeJudgeAnswer(answerText || answer)) {
+    type = questionUtil.QUESTION_TYPES.JUDGE
+    answer = normalizeJudgeAnswer(answerText || answer)
+    answerText = answer
+    optionList = [
+      createOptionItem('正确', '正确'),
+      createOptionItem('错误', '错误')
+    ]
+  } else if (Number(decorated.blankCount || 0) > 0) {
+    type = questionUtil.QUESTION_TYPES.FILL
+  }
+
+  return Object.assign({}, decorated, {
+    title: title,
+    type: type,
+    answer: answer,
+    answerText: answerText || questionUtil.formatAnswerForDisplay(Object.assign({}, decorated, {
+      type: type,
+      answer: answer
+    })),
+    optionList: optionList,
+    typeText: questionUtil.getTypeText(type, '')
+  })
 }
 
 function getAnswerPayload(question, data) {
@@ -36,11 +196,14 @@ function getAnswerPayload(question, data) {
     return ''
   }
 
-  if (question.type === questionUtil.QUESTION_TYPES.MULTIPLE) {
+  if (getQuestionType(question) === questionUtil.QUESTION_TYPES.MULTIPLE) {
     return data.selectedOptions.slice()
   }
 
-  if (question.type === questionUtil.QUESTION_TYPES.SINGLE || question.type === questionUtil.QUESTION_TYPES.JUDGE) {
+  if (
+    getQuestionType(question) === questionUtil.QUESTION_TYPES.SINGLE ||
+    getQuestionType(question) === questionUtil.QUESTION_TYPES.JUDGE
+  ) {
     return data.selectedOption || data.userAnswer
   }
 
@@ -54,7 +217,7 @@ function hasAnswered(question, data) {
     return payload.length > 0
   }
 
-  return !!String(payload || '').trim()
+  return !!trim(payload)
 }
 
 function withOptionState(question, pageData) {
@@ -69,7 +232,7 @@ function withOptionState(question, pageData) {
   const submitted = !!pageData.submitted
 
   const optionList = question.optionList.map(function (option) {
-    const selected = question.type === questionUtil.QUESTION_TYPES.MULTIPLE
+    const selected = getQuestionType(question) === questionUtil.QUESTION_TYPES.MULTIPLE
       ? selectedOptions.indexOf(option.key) > -1
       : selectedOption === option.key
     const correct = submitted && correctAnswerList.indexOf(option.key) > -1
@@ -96,6 +259,7 @@ Page({
     currentIndex: 0,
     currentQuestion: null,
     progress: 0,
+    progressText: '',
     userAnswer: '',
     selectedOption: '',
     selectedOptions: [],
@@ -104,11 +268,14 @@ Page({
     favorite: false,
     startedAt: 0,
     correctCount: 0,
-    wrongCount: 0
+    wrongCount: 0,
+    showQuestionSheet: false,
+    questionSheetItems: []
   },
 
   onLoad(options) {
     storage.initStorage()
+    this.questionStateMap = {}
     this.initQuiz(options || {})
   },
 
@@ -131,32 +298,153 @@ Page({
       questions = storage.getQuestionsByBankId(options.bankId)
     }
 
-    const decoratedQuestions = questions.map(questionUtil.decorateQuestion)
-    const initialQuestion = decoratedQuestions[0] || null
-    const initialState = getInitialAnswerState(initialQuestion)
-    const initialViewQuestion = withOptionState(initialQuestion, Object.assign({}, initialState, {
-      submitted: false,
-      result: null
-    }))
+    const quizQuestions = questions.map(normalizeQuestionForQuiz)
+    this.questionStateMap = {}
+
+    quizQuestions.forEach(function (question) {
+      this.questionStateMap[question.id] = getInitialAnswerState()
+    }, this)
 
     this.setData({
       mode: mode,
       bankId: bank ? bank.id : '',
       bank: bank,
-      questions: decoratedQuestions,
+      questions: quizQuestions,
       currentIndex: 0,
-      currentQuestion: initialViewQuestion,
-      progress: decoratedQuestions.length ? Math.round(100 / decoratedQuestions.length) : 0,
-      userAnswer: initialState.userAnswer,
-      selectedOption: initialState.selectedOption,
-      selectedOptions: initialState.selectedOptions,
+      currentQuestion: null,
+      progress: 0,
+      progressText: '',
+      userAnswer: '',
+      selectedOption: '',
+      selectedOptions: [],
       submitted: false,
       result: null,
-      favorite: initialQuestion ? storage.isFavorite(initialQuestion.id) : false,
+      favorite: false,
       startedAt: Date.now(),
       correctCount: 0,
-      wrongCount: 0
+      wrongCount: 0,
+      showQuestionSheet: false,
+      questionSheetItems: []
+    }, function () {
+      if (quizQuestions.length) {
+        this.switchQuestion(0)
+      }
+    }.bind(this))
+  },
+
+  getQuestionState(question) {
+    if (!question) {
+      return getInitialAnswerState()
+    }
+
+    if (!this.questionStateMap[question.id]) {
+      this.questionStateMap[question.id] = getInitialAnswerState()
+    }
+
+    return this.questionStateMap[question.id]
+  },
+
+  saveQuestionState(question, patch) {
+    const current = this.getQuestionState(question)
+    this.questionStateMap[question.id] = Object.assign({}, current, patch)
+    return this.questionStateMap[question.id]
+  },
+
+  buildQuestionSheetItems(activeIndex) {
+    return this.data.questions.map(function (question, index) {
+      const state = this.getQuestionState(question)
+      const answered = hasAnswered(question, state)
+      const submitted = !!state.submitted
+      const result = state.result || null
+      let status = 'default'
+
+      if (index === activeIndex) {
+        status = 'current'
+      } else if (submitted && result && result.canJudge) {
+        status = result.isCorrect ? 'correct' : 'wrong'
+      } else if (answered) {
+        status = 'answered'
+      }
+
+      return {
+        id: question.id,
+        index: index,
+        number: index + 1,
+        favorite: storage.isFavorite(question.id),
+        status: status
+      }
+    }, this)
+  },
+
+  syncStats() {
+    const states = Object.keys(this.questionStateMap).map(function (key) {
+      return this.questionStateMap[key]
+    }, this)
+
+    const correctCount = states.filter(function (item) {
+      return item.submitted && item.result && item.result.canJudge && item.result.isCorrect
+    }).length
+
+    const wrongCount = states.filter(function (item) {
+      return item.submitted && item.result && item.result.canJudge && !item.result.isCorrect
+    }).length
+
+    this.setData({
+      correctCount: correctCount,
+      wrongCount: wrongCount
     })
+  },
+
+  switchQuestion(index) {
+    const question = this.data.questions[index]
+
+    if (!question) {
+      return
+    }
+
+    const state = this.getQuestionState(question)
+
+    if (!state.startedAt) {
+      state.startedAt = Date.now()
+      this.questionStateMap[question.id] = state
+    }
+
+    this.setData({
+      currentIndex: index,
+      currentQuestion: withOptionState(question, state),
+      progress: this.data.questions.length ? Math.round(((index + 1) / this.data.questions.length) * 100) : 0,
+      progressText: (index + 1) + ' / ' + this.data.questions.length,
+      userAnswer: state.userAnswer,
+      selectedOption: state.selectedOption,
+      selectedOptions: state.selectedOptions.slice(),
+      submitted: !!state.submitted,
+      result: state.result || null,
+      favorite: storage.isFavorite(question.id),
+      startedAt: state.startedAt,
+      questionSheetItems: this.buildQuestionSheetItems(index)
+    })
+  },
+
+  applyCurrentState(patch) {
+    const question = this.data.currentQuestion
+
+    if (!question) {
+      return
+    }
+
+    const nextState = this.saveQuestionState(question, patch)
+
+    this.setData({
+      userAnswer: nextState.userAnswer,
+      selectedOption: nextState.selectedOption,
+      selectedOptions: nextState.selectedOptions.slice(),
+      submitted: !!nextState.submitted,
+      result: nextState.result || null,
+      currentQuestion: withOptionState(question, nextState),
+      questionSheetItems: this.buildQuestionSheetItems(this.data.currentIndex)
+    })
+
+    this.syncStats()
   },
 
   selectOption(event) {
@@ -171,7 +459,7 @@ Page({
       return
     }
 
-    if (question.type === questionUtil.QUESTION_TYPES.MULTIPLE) {
+    if (getQuestionType(question) === questionUtil.QUESTION_TYPES.MULTIPLE) {
       const selectedOptions = this.data.selectedOptions.slice()
       const index = selectedOptions.indexOf(value)
 
@@ -183,29 +471,21 @@ Page({
 
       selectedOptions.sort()
 
-      const nextData = {
+      this.applyCurrentState({
         selectedOptions: selectedOptions,
         userAnswer: selectedOptions.join('、')
-      }
-
-      this.setData(Object.assign({}, nextData, {
-        currentQuestion: withOptionState(question, Object.assign({}, this.data, nextData))
-      }))
+      })
       return
     }
 
-    const nextData = {
+    this.applyCurrentState({
       selectedOption: value,
       userAnswer: value
-    }
-
-    this.setData(Object.assign({}, nextData, {
-      currentQuestion: withOptionState(question, Object.assign({}, this.data, nextData))
-    }))
+    })
   },
 
   onAnswerInput(event) {
-    this.setData({
+    this.applyCurrentState({
       userAnswer: event.detail.value
     })
   },
@@ -217,19 +497,57 @@ Page({
 
     const favorite = storage.toggleFavorite(this.data.currentQuestion.id)
     this.setData({
-      favorite: favorite
+      favorite: favorite,
+      questionSheetItems: this.buildQuestionSheetItems(this.data.currentIndex)
     })
 
     wx.showToast({
-      title: favorite ? '已收藏' : '已取消',
+      title: favorite ? '已收藏' : '已取消收藏',
       icon: 'none'
     })
   },
 
-  goUpload() {
-    wx.navigateTo({
-      url: '/pages/upload/index'
+  openQuestionSheet() {
+    this.setData({
+      showQuestionSheet: true,
+      questionSheetItems: this.buildQuestionSheetItems(this.data.currentIndex)
     })
+  },
+
+  closeQuestionSheet() {
+    this.setData({
+      showQuestionSheet: false
+    })
+  },
+
+  jumpToQuestion(event) {
+    const index = Number(event.currentTarget.dataset.index)
+
+    this.closeQuestionSheet()
+    this.switchQuestion(index)
+  },
+
+  prevQuestion() {
+    if (this.data.currentIndex <= 0) {
+      wx.showToast({
+        title: '已经是第一题了',
+        icon: 'none'
+      })
+      return
+    }
+
+    this.switchQuestion(this.data.currentIndex - 1)
+  },
+
+  nextQuestion() {
+    const nextIndex = this.data.currentIndex + 1
+
+    if (nextIndex >= this.data.questions.length) {
+      this.finishQuiz()
+      return
+    }
+
+    this.switchQuestion(nextIndex)
   },
 
   submitAnswer() {
@@ -239,7 +557,13 @@ Page({
       return
     }
 
-    if (!hasAnswered(question, this.data) && question.type !== questionUtil.QUESTION_TYPES.ESSAY) {
+    const state = this.getQuestionState(question)
+
+    if (state.submitted) {
+      return
+    }
+
+    if (!hasAnswered(question, state) && getQuestionType(question) !== questionUtil.QUESTION_TYPES.ESSAY) {
       wx.showToast({
         title: '请先作答',
         icon: 'none'
@@ -247,9 +571,9 @@ Page({
       return
     }
 
-    const answerPayload = getAnswerPayload(question, this.data)
+    const answerPayload = getAnswerPayload(question, state)
     const result = questionUtil.judgeAnswer(question, answerPayload)
-    const duration = Math.max(1, Math.round((Date.now() - this.data.startedAt) / 1000))
+    const duration = Math.max(1, Math.round((Date.now() - (state.startedAt || Date.now())) / 1000))
     const isCorrect = result.canJudge ? result.isCorrect : false
     const storedUserAnswer = questionUtil.formatUserAnswerForStorage(answerPayload)
 
@@ -275,44 +599,9 @@ Page({
       })
     }
 
-    this.setData({
+    this.applyCurrentState({
       submitted: true,
-      result: result,
-      currentQuestion: withOptionState(question, Object.assign({}, this.data, {
-        submitted: true,
-        result: result
-      })),
-      correctCount: this.data.correctCount + (isCorrect ? 1 : 0),
-      wrongCount: this.data.wrongCount + (result.canJudge && !result.isCorrect ? 1 : 0)
-    })
-  },
-
-  nextQuestion() {
-    const nextIndex = this.data.currentIndex + 1
-
-    if (nextIndex >= this.data.questions.length) {
-      this.finishQuiz()
-      return
-    }
-
-    const nextQuestion = this.data.questions[nextIndex]
-    const nextState = getInitialAnswerState(nextQuestion)
-    const nextViewQuestion = withOptionState(nextQuestion, Object.assign({}, nextState, {
-      submitted: false,
-      result: null
-    }))
-
-    this.setData({
-      currentIndex: nextIndex,
-      currentQuestion: nextViewQuestion,
-      progress: Math.round(((nextIndex + 1) / this.data.questions.length) * 100),
-      userAnswer: nextState.userAnswer,
-      selectedOption: nextState.selectedOption,
-      selectedOptions: nextState.selectedOptions,
-      submitted: false,
-      result: null,
-      favorite: storage.isFavorite(nextQuestion.id),
-      startedAt: Date.now()
+      result: result
     })
   },
 
@@ -322,7 +611,7 @@ Page({
 
     wx.showModal({
       title: '练习完成',
-      content: '共 ' + total + ' 题，答对 ' + correctCount + ' 题，客观题错题已自动加入复习。',
+      content: '共 ' + total + ' 题，答对 ' + correctCount + ' 题，错题已自动加入复习。',
       confirmText: '返回题库',
       cancelText: '再练一次',
       success: function (res) {
@@ -330,15 +619,23 @@ Page({
           wx.switchTab({
             url: '/pages/bank/index'
           })
-        } else {
-          const url = this.data.mode === 'wrong'
-            ? '/pages/quiz/index?mode=wrong'
-            : '/pages/quiz/index?bankId=' + this.data.currentQuestion.bankId
-          wx.redirectTo({
-            url: url
-          })
+          return
         }
+
+        const url = this.data.mode === 'wrong'
+          ? '/pages/quiz/index?mode=wrong'
+          : '/pages/quiz/index?bankId=' + this.data.bankId
+
+        wx.redirectTo({
+          url: url
+        })
       }.bind(this)
+    })
+  },
+
+  goUpload() {
+    wx.navigateTo({
+      url: '/pages/upload/index'
     })
   }
 })
