@@ -5,7 +5,9 @@ const STORAGE_KEYS = {
   WRONG_QUESTIONS: 'WRONG_QUESTIONS',
   FAVORITE_QUESTIONS: 'FAVORITE_QUESTIONS',
   APP_SETTINGS: 'APP_SETTINGS',
-  IMPORT_DRAFT: 'IMPORT_DRAFT'
+  IMPORT_DRAFT: 'IMPORT_DRAFT',
+  USER_PROFILE: 'USER_PROFILE',
+  LOGIN_SESSION: 'LOGIN_SESSION'
 }
 
 const DEFAULT_SETTINGS = {
@@ -306,6 +308,33 @@ function clearImportDraft() {
   remove(STORAGE_KEYS.IMPORT_DRAFT)
 }
 
+function getUserProfile() {
+  return get(STORAGE_KEYS.USER_PROFILE, null)
+}
+
+function saveUserProfile(profile) {
+  return set(STORAGE_KEYS.USER_PROFILE, profile || null)
+}
+
+function getLoginSession() {
+  return get(STORAGE_KEYS.LOGIN_SESSION, null)
+}
+
+function saveLoginSession(session) {
+  return set(STORAGE_KEYS.LOGIN_SESSION, session || null)
+}
+
+function clearLoginState() {
+  remove(STORAGE_KEYS.USER_PROFILE)
+  remove(STORAGE_KEYS.LOGIN_SESSION)
+}
+
+function isLoggedIn() {
+  const profile = getUserProfile()
+  const session = getLoginSession()
+  return !!(profile && session && session.code)
+}
+
 module.exports = {
   STORAGE_KEYS: STORAGE_KEYS,
   initStorage: initStorage,
@@ -341,5 +370,11 @@ module.exports = {
   saveSettings: saveSettings,
   getImportDraft: getImportDraft,
   saveImportDraft: saveImportDraft,
-  clearImportDraft: clearImportDraft
+  clearImportDraft: clearImportDraft,
+  getUserProfile: getUserProfile,
+  saveUserProfile: saveUserProfile,
+  getLoginSession: getLoginSession,
+  saveLoginSession: saveLoginSession,
+  clearLoginState: clearLoginState,
+  isLoggedIn: isLoggedIn
 }

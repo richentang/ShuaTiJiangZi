@@ -1,12 +1,17 @@
 <view class="app-page with-tabbar profile-page">
   <view class="profile-hero app-card hero-card">
-    <view class="avatar">
+    <image wx:if="{{isLoggedIn}}" class="avatar avatar-image" src="{{userInfo.avatarUrl}}" mode="aspectFill"></image>
+    <view wx:else class="avatar">
       <van-icon name="user-o" size="54rpx" />
     </view>
+
     <view class="profile-main">
-      <view class="profile-title">我的学习空间</view>
-      <view class="profile-desc">所有数据仅保存在本机微信 storage，第一阶段不上传云端。</view>
+      <view class="profile-title">{{isLoggedIn ? userInfo.nickName : '立即登录，开启学习'}}</view>
+      <view class="profile-desc">{{isLoggedIn ? '已完成微信账号快捷登录，当前设备会保存你的登录状态。' : '接入微信账号快捷登录后，可展示你的头像昵称并保持本地登录状态。'}}</view>
     </view>
+
+    <button wx:if="{{isLoggedIn}}" class="hero-action ghost-btn" bindtap="logout">退出</button>
+    <button wx:else class="hero-action primary-btn" bindtap="goLogin">微信登录</button>
   </view>
 
   <view class="section">
@@ -68,8 +73,8 @@
     <view class="app-card local-card">
       <view class="local-row">
         <view>
-          <view class="local-title">Storage 本地版</view>
-          <view class="muted-text">当前不使用云开发、数据库或后端服务。</view>
+          <view class="local-title">Storage 本地模式</view>
+          <view class="muted-text">当前登录态和学习数据都保存在本地；如果后续你要接后端，我可以再帮你接真正的微信鉴权。</view>
         </view>
         <view class="pill">MVP</view>
       </view>

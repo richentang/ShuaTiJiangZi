@@ -31,6 +31,8 @@ function calcAccuracy(records) {
 
 Page({
   data: {
+    userInfo: null,
+    isLoggedIn: false,
     stats: {
       bankCount: 0,
       questionCount: 0,
@@ -61,6 +63,8 @@ Page({
     const favoriteQuestions = storage.getFavoriteQuestions()
 
     this.setData({
+      userInfo: storage.getUserProfile(),
+      isLoggedIn: storage.isLoggedIn(),
       stats: {
         bankCount: banks.length,
         questionCount: questions.length,
@@ -71,6 +75,33 @@ Page({
         accuracy: calcAccuracy(records)
       },
       settings: storage.getSettings()
+    })
+  },
+
+  goLogin() {
+    wx.navigateTo({
+      url: '/pages/login/index'
+    })
+  },
+
+  logout() {
+    const page = this
+
+    wx.showModal({
+      title: '退出登录',
+      content: '将清除当前设备保存的微信登录信息，学习数据不会被删除。',
+      success: function (res) {
+        if (!res.confirm) {
+          return
+        }
+
+        storage.clearLoginState()
+        page.loadProfile()
+        wx.showToast({
+          title: '已退出',
+          icon: 'success'
+        })
+      }
     })
   },
 

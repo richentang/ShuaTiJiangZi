@@ -1,0 +1,28 @@
+<view class="login-page">
+  <view class="login-header">
+    <view class="brand-mark">刷</view>
+    <view class="brand-title">刷题匠</view>
+    <view class="brand-subtitle">选择登录方式</view>
+  </view>
+
+  <view class="login-panel">
+    <view class="panel-title">微信账号快捷登录</view>
+    <view class="panel-desc">授权后会在当前设备保存你的头像、昵称和本地登录状态。</view>
+
+    <button class="wechat-btn" bindtap="handleWechatLogin" loading="{{loading}}">
+      微信账号快捷登录
+    </button>
+
+    <view class="agreement-row" bindtap="toggleAgreement">
+      <view class="agreement-check {{agreed ? 'checked' : ''}}">
+        <view wx:if="{{agreed}}" class="agreement-dot"></view>
+      </view>
+      <text class="agreement-text">
+        我已阅读并同意
+        <text class="agreement-link" catchtap="showAgreement">《用户协议》</text>
+        和
+        <text class="agreement-link" catchtap="showAgreement">《隐私政策》</text>
+      </text>
+    </view>
+  </view>
+</view>

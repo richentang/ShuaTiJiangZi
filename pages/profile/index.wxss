@@ -18,7 +18,13 @@
   box-shadow: 0 12rpx 30rpx rgba(37, 99, 235, 0.12);
 }
 
+.avatar-image {
+  overflow: hidden;
+  border: 6rpx solid #FFFFFF;
+}
+
 .profile-main {
+  flex: 1;
   min-width: 0;
 }
 
@@ -34,6 +40,14 @@
   color: var(--app-text-2);
   font-size: 23rpx;
   line-height: 1.55;
+}
+
+.hero-action {
+  flex-shrink: 0;
+  min-width: 152rpx;
+  min-height: 72rpx;
+  padding: 0 24rpx;
+  font-size: 24rpx;
 }
 
 .stat-title {
