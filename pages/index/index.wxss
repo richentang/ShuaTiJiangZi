@@ -1,0 +1,91 @@
+.index-page {
+  padding-bottom: 64rpx;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24rpx;
+}
+
+.import-btn {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 24rpx;
+  font-size: 26rpx;
+}
+
+.wrong-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 32rpx;
+}
+
+.import-help {
+  margin-top: 24rpx;
+}
+
+.help-title {
+  margin-bottom: 10rpx;
+  font-weight: 700;
+  color: #111827;
+}
+
+.text-btn {
+  margin: 18rpx 0 0;
+  padding: 0;
+  width: auto;
+  background: transparent;
+  color: #2563eb;
+  text-align: left;
+  font-size: 26rpx;
+  line-height: 1.6;
+}
+
+.text-btn::after {
+  border: 0;
+}
+
+.entry-title,
+.bank-name {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #111827;
+}
+
+.wrong-count {
+  min-width: 72rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  text-align: center;
+  border-radius: 50%;
+  background: #eff6ff;
+  color: #2563eb;
+  font-weight: 700;
+}
+
+.section-title {
+  margin: 40rpx 0 20rpx;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.bank-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+  gap: 24rpx;
+}
+
+.bank-info {
+  min-width: 0;
+}
+
+.start-btn {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 28rpx;
+}

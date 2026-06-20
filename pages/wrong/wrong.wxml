@@ -1,0 +1,26 @@
+<view class="page wrong-page">
+  <view class="header">
+    <view>
+      <view class="title">错题本</view>
+      <view class="sub-title">共 {{wrongBook.length}} 道错题</view>
+    </view>
+  </view>
+
+  <view class="toolbar">
+    <button class="primary-btn tool-btn" bindtap="practiceWrong">重新练习</button>
+    <button class="danger-btn tool-btn" bindtap="clearWrongBook">清空错题</button>
+  </view>
+
+  <view wx:if="{{wrongBook.length == 0}}" class="empty card">
+    暂无错题，去完成一次刷题吧。
+  </view>
+
+  <view wx:for="{{wrongBook}}" wx:key="createdAt" class="wrong-card card">
+    <view class="bank-name">{{item.bankName}}</view>
+    <view class="question">{{index + 1}}. {{item.question.question}}</view>
+    <view class="line">你的答案：{{item.userAnswer}}</view>
+    <view wx:if="{{item.question.answer}}" class="line">标准答案：{{item.question.answer}}</view>
+    <view wx:if="{{item.question.keywords && item.question.keywords.length}}" class="line">关键词：{{item.question.keywords}}</view>
+    <view class="analysis">解析：{{item.judgeResult.analysis}}</view>
+  </view>
+</view>

@@ -1,0 +1,117 @@
+const storage = require('../../utils/storage')
+
+function startOfDay(date) {
+  const target = new Date(date)
+  target.setHours(0, 0, 0, 0)
+  return target.getTime()
+}
+
+function calcTodayMinutes(records) {
+  const today = startOfDay(new Date())
+  const seconds = records.filter(function (record) {
+    return startOfDay(record.answeredAt || 0) === today
+  }).reduce(function (total, record) {
+    return total + (Number(record.duration) || 0)
+  }, 0)
+
+  return Math.ceil(seconds / 60)
+}
+
+function calcAccuracy(records) {
+  if (!records.length) {
+    return 0
+  }
+
+  const correctCount = records.filter(function (record) {
+    return record.isCorrect
+  }).length
+
+  return Math.round((correctCount / records.length) * 100)
+}
+
+Page({
+  data: {
+    stats: {
+      bankCount: 0,
+      questionCount: 0,
+      recordCount: 0,
+      wrongCount: 0,
+      favoriteCount: 0,
+      todayMinutes: 0,
+      accuracy: 0
+    },
+    settings: {}
+  },
+
+  onShow() {
+    storage.initStorage()
+    this.loadProfile()
+  },
+
+  onPullDownRefresh() {
+    this.loadProfile()
+    wx.stopPullDownRefresh()
+  },
+
+  loadProfile() {
+    const banks = storage.getBanks()
+    const questions = storage.getQuestions()
+    const records = storage.getStudyRecords()
+    const wrongQuestions = storage.getWrongQuestions()
+    const favoriteQuestions = storage.getFavoriteQuestions()
+
+    this.setData({
+      stats: {
+        bankCount: banks.length,
+        questionCount: questions.length,
+        recordCount: records.length,
+        wrongCount: wrongQuestions.length,
+        favoriteCount: favoriteQuestions.length,
+        todayMinutes: calcTodayMinutes(records),
+        accuracy: calcAccuracy(records)
+      },
+      settings: storage.getSettings()
+    })
+  },
+
+  goBank() {
+    wx.switchTab({
+      url: '/pages/bank/index'
+    })
+  },
+
+  goUpload() {
+    wx.navigateTo({
+      url: '/pages/upload/index'
+    })
+  },
+
+  goReview() {
+    wx.navigateTo({
+      url: '/pages/review/index'
+    })
+  },
+
+  clearLocalData() {
+    const page = this
+
+    wx.showModal({
+      title: '清空本地数据',
+      content: '这会删除题库、题目、学习记录、错题和收藏，操作不可恢复。',
+      confirmText: '确认清空',
+      confirmColor: '#EF4444',
+      success: function (res) {
+        if (!res.confirm) {
+          return
+        }
+
+        storage.clearAll()
+        page.loadProfile()
+        wx.showToast({
+          title: '已清空',
+          icon: 'success'
+        })
+      }
+    })
+  }
+})

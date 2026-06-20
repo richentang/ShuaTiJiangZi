@@ -1,0 +1,8 @@
+node_modules/
+.agents/
+.codex/
+project.private.config.json
+.tmp_
+.tmp_image*.png
+Thumbs.db
+.DS_Store

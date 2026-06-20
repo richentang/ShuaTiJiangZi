@@ -1,0 +1,5 @@
+<van-tabbar active="{{ active }}" bind:change="onChange" safe-area-inset-bottom>
+  <van-tabbar-item wx:for="{{ list }}" wx:key="pagePath" icon="{{ item.icon }}">
+    {{ item.text }}
+  </van-tabbar-item>
+</van-tabbar>

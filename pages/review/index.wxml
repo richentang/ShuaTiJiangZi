@@ -1,0 +1,55 @@
+<view class="app-page review-page">
+  <view class="page-hero">
+    <view class="page-title">复习</view>
+    <view class="page-subtitle">错题会自动进入这里，复习到答对为止。</view>
+  </view>
+
+  <view class="app-card hero-card review-summary">
+    <view>
+      <view class="summary-label">待复习</view>
+      <view class="summary-number">{{stats.total}}</view>
+      <view class="summary-desc">选择 {{stats.single}} · 填空 {{stats.fill}} · 简答 {{stats.essay}}</view>
+    </view>
+    <button class="summary-btn" bindtap="startReview">开始复习</button>
+  </view>
+
+  <view wx:if="{{wrongItems.length == 0}}" class="app-card empty-review">
+    <view class="empty-visual">
+      <van-icon name="passed" size="76rpx" />
+    </view>
+    <view class="empty-title">暂时没有错题</view>
+    <view class="muted-text">完成一次刷题后，答错的题会自动加入复习。</view>
+    <button class="primary-btn empty-btn" bindtap="goUpload">去添加题目</button>
+  </view>
+
+  <view wx:else class="wrong-list">
+    <view class="section-head list-head">
+      <view class="section-title">错题列表</view>
+      <view class="tiny-text">点击开始复习统一练习</view>
+    </view>
+
+    <view wx:for="{{wrongItems}}" wx:key="id" class="app-card wrong-card">
+      <view class="wrong-top">
+        <view class="pill">{{item.typeText}}</view>
+        <view class="tiny-text">{{item.updatedText}}</view>
+      </view>
+      <view class="wrong-title">{{index + 1}}. {{item.title}}</view>
+      <view class="wrong-bank">{{item.bankName}}</view>
+      <view class="answer-row">
+        <view class="answer-block user">
+          <view class="answer-label">你的答案</view>
+          <view class="answer-text">{{item.userAnswer}}</view>
+        </view>
+        <view class="answer-block">
+          <view class="answer-label">参考答案</view>
+          <view class="answer-text">{{item.answer}}</view>
+        </view>
+      </view>
+      <view wx:if="{{item.analysis}}" class="analysis">解析：{{item.analysis}}</view>
+      <button class="remove-btn" data-id="{{item.id}}" bindtap="removeWrong">
+        <van-icon name="delete-o" size="28rpx" />
+        <text>移除</text>
+      </button>
+    </view>
+  </view>
+</view>

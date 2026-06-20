@@ -1,0 +1,95 @@
+<view class="home-page">
+  <view class="top-area">
+    <view class="notice-card">
+      <van-icon name="volume-o" size="30rpx" color="#F59E0B" />
+      <text class="notice-label">公告</text>
+      <text class="notice-text">{{notice}}</text>
+    </view>
+
+    <view class="quick-panel">
+      <view class="import-card" bindtap="goUpload">
+        <view class="import-title">导入题库</view>
+        <view class="file-row">
+          <view class="file-dot word">W</view>
+          <view class="file-dot excel">X</view>
+          <view class="file-dot text">T</view>
+        </view>
+        <view class="import-btn">
+          <text>去导入</text>
+          <van-icon name="arrow" size="22rpx" />
+        </view>
+      </view>
+
+      <view class="mini-grid">
+        <view class="mini-card memory" bindtap="goRecite">
+          <view class="mini-icon cards">
+            <view class="card-piece yellow"></view>
+            <view class="card-piece green"></view>
+          </view>
+          <view class="mini-title">记忆卡</view>
+        </view>
+        <view class="mini-card bank" bindtap="goBank">
+          <view class="mini-icon book"><van-icon name="records" size="34rpx" /></view>
+          <view class="mini-title small">题库管理</view>
+          <view class="mini-desc">查看全部题库</view>
+        </view>
+        <view class="mini-card review" bindtap="goReview">
+          <view class="mini-icon rotate"><van-icon name="replay" size="32rpx" /></view>
+          <view class="mini-title small">错题复习</view>
+          <view class="mini-desc">攻克薄弱点</view>
+        </view>
+        <view class="mini-card data" bindtap="goProfile">
+          <view class="data-box">
+            <text>我的</text>
+            <text>数据</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="banner-wrap">
+    <swiper class="banner-swiper" indicator-dots autoplay circular interval="4200" duration="450" indicator-color="#D7E2F5" indicator-active-color="#2563EB">
+      <swiper-item wx:for="{{banners}}" wx:key="id">
+        <view class="banner-card">
+          <image wx:if="{{item.image}}" class="banner-image" src="{{item.image}}" mode="aspectFill" />
+          <view wx:else class="banner-placeholder">
+            <view class="banner-title">{{item.title}}</view>
+            <view class="banner-desc">{{item.desc}}</view>
+            <view class="banner-tags">
+              <view class="banner-tag">支持扫描文本</view>
+              <view class="banner-tag">识别复杂格式</view>
+              <view class="banner-tag">PDF / TXT / MD</view>
+              <view class="banner-tag">补全题库答案</view>
+            </view>
+            <view class="banner-mark">轮播图</view>
+          </view>
+        </view>
+      </swiper-item>
+    </swiper>
+  </view>
+
+  <view class="recent-section">
+    <view class="tab-row">
+      <view class="tab-item {{activeRecentTab == 'recent' ? 'active' : ''}}" data-tab="recent" bindtap="switchRecentTab">最近常刷</view>
+      <view class="tab-item {{activeRecentTab == 'import' ? 'active' : ''}}" data-tab="import" bindtap="switchRecentTab">导入题库</view>
+    </view>
+
+    <view wx:if="{{recentList.length == 0}}" class="empty-area">
+      <view class="empty-illustration">
+        <van-icon name="notes-o" size="92rpx" />
+      </view>
+      <view class="empty-text">暂无记录</view>
+    </view>
+
+    <view wx:else class="recent-list">
+      <view wx:for="{{recentList}}" wx:key="id" class="recent-card" data-id="{{item.id}}" bindtap="startPractice">
+        <view>
+          <view class="recent-name">{{item.name}}</view>
+          <view class="recent-desc">{{item.count}} 道题 · 继续练习</view>
+        </view>
+        <van-icon name="arrow" color="#9AA4B2" />
+      </view>
+    </view>
+  </view>
+</view>

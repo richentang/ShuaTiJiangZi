@@ -1,0 +1,33 @@
+<view class="page result-page">
+  <view wx:if="{{!result}}" class="empty card">
+    暂无刷题结果
+  </view>
+
+  <block wx:else>
+    <view class="title">本次结果</view>
+    <view class="sub-title">{{result.bankName}}</view>
+
+    <view class="score-card card">
+      <view class="accuracy">{{result.accuracy}}%</view>
+      <view class="muted">正确率</view>
+    </view>
+
+    <view class="stat-grid">
+      <view class="stat-card card">
+        <view class="stat-num">{{result.total}}</view>
+        <view class="muted">总题数</view>
+      </view>
+      <view class="stat-card card">
+        <view class="stat-num right">{{result.correctCount}}</view>
+        <view class="muted">正确</view>
+      </view>
+      <view class="stat-card card">
+        <view class="stat-num wrong">{{result.wrongCount}}</view>
+        <view class="muted">错误</view>
+      </view>
+    </view>
+
+    <button class="primary-btn action-btn" bindtap="backHome">返回首页</button>
+    <button wx:if="{{result.wrongCount > 0}}" class="secondary-btn action-btn" bindtap="practiceWrong">练习错题</button>
+  </block>
+</view>

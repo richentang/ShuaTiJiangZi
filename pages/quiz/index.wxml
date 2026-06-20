@@ -1,0 +1,98 @@
+<view class="app-page quiz-page">
+  <view wx:if="{{!currentQuestion}}" class="app-card empty-quiz">
+    <view class="empty-title">暂无可练习题目</view>
+    <view class="muted-text">请先到上传页导入题目。</view>
+    <button class="primary-btn empty-btn" bindtap="goUpload">去上传</button>
+  </view>
+
+  <block wx:else>
+    <view class="quiz-top">
+      <view>
+        <view class="quiz-bank">{{bank.name}}</view>
+        <view class="tiny-text">{{currentIndex + 1}} / {{questions.length}}</view>
+      </view>
+      <button class="favorite-btn {{favorite ? 'active' : ''}}" bindtap="toggleFavorite">
+        <van-icon name="{{favorite ? 'star' : 'star-o'}}" size="36rpx" />
+      </button>
+    </view>
+
+    <van-progress percentage="{{progress}}" stroke-width="8" show-pivot="{{false}}" />
+
+    <view class="app-card hero-card question-panel">
+      <view class="question-meta">
+        <view class="pill">{{currentQuestion.typeText}}</view>
+        <view class="tiny-text">{{currentQuestion.difficulty}}</view>
+      </view>
+
+      <view wx:if="{{currentQuestion.materialLabel || currentQuestion.materialTitle || currentQuestion.materialContent}}" class="material-card">
+        <view wx:if="{{currentQuestion.materialLabel}}" class="material-label">{{currentQuestion.materialLabel}}</view>
+        <view wx:if="{{currentQuestion.materialTitle}}" class="material-title">{{currentQuestion.materialTitle}}</view>
+        <view wx:if="{{currentQuestion.materialContent}}" class="material-content">{{currentQuestion.materialContent}}</view>
+      </view>
+
+      <view class="question-title">{{currentQuestion.title}}</view>
+
+      <view wx:if="{{currentQuestion.type == 'single' || currentQuestion.type == 'multiple'}}" class="option-list">
+        <view
+          wx:for="{{currentQuestion.optionList}}"
+          wx:key="key"
+          wx:for-item="option"
+          class="option-item {{option.selected ? 'selected' : ''}} {{option.correct ? 'correct' : ''}} {{option.wrong ? 'wrong' : ''}}"
+          data-value="{{option.key}}"
+          bindtap="selectOption"
+        >
+          <view class="option-key">{{option.key}}</view>
+          <view class="option-text">{{option.text}}</view>
+          <van-icon wx:if="{{option.correct}}" name="success" size="30rpx" />
+          <van-icon wx:if="{{option.wrong}}" name="cross" size="30rpx" />
+        </view>
+      </view>
+
+      <view wx:elif="{{currentQuestion.type == 'judge'}}" class="judge-row">
+        <view
+          wx:for="{{currentQuestion.optionList}}"
+          wx:key="key"
+          wx:for-item="option"
+          class="judge-item {{option.selected ? 'selected' : ''}} {{option.correct ? 'correct' : ''}} {{option.wrong ? 'wrong' : ''}}"
+          data-value="{{option.key}}"
+          bindtap="selectOption"
+        >
+          {{option.text}}
+        </view>
+      </view>
+
+      <view wx:elif="{{currentQuestion.type == 'fill'}}" class="answer-area">
+        <textarea
+          class="answer-textarea compact"
+          value="{{userAnswer}}"
+          disabled="{{submitted}}"
+          placeholder="{{currentQuestion.blankCount > 1 ? '多空答案请用逗号、空格或换行分隔' : '输入你的答案'}}"
+          bindinput="onAnswerInput"
+        />
+      </view>
+
+      <view wx:else class="answer-area">
+        <textarea
+          class="answer-textarea"
+          value="{{userAnswer}}"
+          disabled="{{submitted}}"
+          placeholder="写下你的思路，提交后查看参考答案"
+          bindinput="onAnswerInput"
+        />
+      </view>
+    </view>
+
+    <view wx:if="{{submitted}}" class="app-card feedback-card {{result.canJudge ? (result.isCorrect ? 'success' : 'danger') : 'neutral'}}">
+      <view class="feedback-title">
+        {{result.canJudge ? (result.isCorrect ? '回答正确' : '回答错误') : '参考答案'}}
+      </view>
+      <view class="feedback-answer">答案：{{result.correctAnswer || '暂无参考答案'}}</view>
+      <view class="feedback-analysis">{{result.analysis}}</view>
+    </view>
+
+    <button wx:if="{{!submitted}}" class="primary-btn bottom-btn" bindtap="submitAnswer">提交答案</button>
+    <button wx:else class="primary-btn bottom-btn" bindtap="nextQuestion">
+      {{currentIndex + 1 == questions.length ? '完成练习' : '下一题'}}
+    </button>
+  </block>
+</view>

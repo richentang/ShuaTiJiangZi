@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "刷题匠",
+  "navigationStyle": "custom",
+  "enablePullDownRefresh": true,
+  "backgroundColor": "#F6F7FB",
+  "usingComponents": {}
+}

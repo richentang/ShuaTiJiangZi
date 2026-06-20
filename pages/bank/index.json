@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "题库",
+  "enablePullDownRefresh": true,
+  "backgroundColor": "#D8EBFF",
+  "usingComponents": {}
+}

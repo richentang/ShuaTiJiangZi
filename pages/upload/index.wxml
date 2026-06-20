@@ -1,0 +1,88 @@
+<view class="upload-page">
+  <view class="nav-bar">
+    <button class="back-btn" bindtap="goBack">
+      <van-icon name="arrow-left" size="38rpx" />
+    </button>
+    <view class="nav-title">导入题库</view>
+    <view class="nav-placeholder"></view>
+  </view>
+
+  <view class="content-wrap">
+    <view class="import-hero" bindtap="chooseImportDocument">
+      <view class="plus-circle">
+        <van-icon name="plus" size="58rpx" />
+      </view>
+      <view class="hero-title">{{importing ? '正在解析文档' : '导入文档'}}</view>
+      <view class="doc-icons">
+        <view class="doc-icon word">W</view>
+        <view class="doc-icon excel">X</view>
+        <view class="doc-icon text">T</view>
+      </view>
+      <view class="hero-desc">导入后会生成题库草稿，你可以在草稿页继续修改后再确认入库</view>
+      <view class="ai-row" catchtap="onToggleAi">
+        <view class="spark">AI</view>
+        <text>模板导入优先</text>
+        <view class="ai-switch">
+          <view class="switch-dot"></view>
+        </view>
+      </view>
+    </view>
+
+    <view class="template-panel">
+      <view class="template-grid">
+        <view class="template-card" bindtap="downloadWordTemplate">
+          <view class="template-icon word">W</view>
+          <view class="template-text">填入 Word 示例</view>
+        </view>
+        <view class="template-card" bindtap="downloadExcelTemplate">
+          <view class="template-icon excel">X</view>
+          <view class="template-text">查看支持说明</view>
+        </view>
+        <view class="template-card" bindtap="downloadTxtTemplate">
+          <view class="template-icon text">T</view>
+          <view class="template-text">填入 TXT 示例</view>
+        </view>
+        <view class="template-card" bindtap="importPdfDocument">
+          <view class="template-icon pdf">P</view>
+          <view class="template-text">重新选择文档</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="target-card">
+      <view class="target-info">
+        <view class="target-label">目标题库</view>
+        <view class="target-name">{{selectedBankName || suggestedBankName || '未选择题库，将在草稿确认时自动创建'}}</view>
+      </view>
+      <button class="target-select" bindtap="openBankPicker">选择</button>
+      <view class="target-spacer"></view>
+    </view>
+
+    <view class="manual-card">
+      <view class="manual-head">
+        <view class="manual-title">模板文本导入</view>
+        <view class="manual-actions">
+          <text bindtap="fillSample">示例</text>
+          <text bindtap="clearText">清空</text>
+        </view>
+      </view>
+      <textarea
+        class="import-textarea"
+        value="{{importText}}"
+        maxlength="-1"
+        placeholder="支持粘贴按 Word 模板整理的内容。生成草稿后可继续增删改查题目。"
+        bindinput="onTextInput"
+      />
+      <button class="parse-btn" bindtap="createDraftFromText">生成题库草稿</button>
+    </view>
+  </view>
+
+  <van-action-sheet
+    show="{{showBankPicker}}"
+    actions="{{bankOptions}}"
+    cancel-text="取消"
+    close-on-click-action
+    bind:close="closeBankPicker"
+    bind:select="onSelectBank"
+  />
+</view>

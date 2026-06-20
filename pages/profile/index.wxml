@@ -1,0 +1,84 @@
+<view class="app-page with-tabbar profile-page">
+  <view class="profile-hero app-card hero-card">
+    <view class="avatar">
+      <van-icon name="user-o" size="54rpx" />
+    </view>
+    <view class="profile-main">
+      <view class="profile-title">我的学习空间</view>
+      <view class="profile-desc">所有数据仅保存在本机微信 storage，第一阶段不上传云端。</view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-title stat-title">学习概览</view>
+    <view class="profile-stats">
+      <view class="app-card stat-item">
+        <view class="strong-number">{{stats.bankCount}}</view>
+        <view class="muted-text">题库</view>
+      </view>
+      <view class="app-card stat-item">
+        <view class="strong-number">{{stats.questionCount}}</view>
+        <view class="muted-text">题目</view>
+      </view>
+      <view class="app-card stat-item">
+        <view class="strong-number">{{stats.accuracy}}</view>
+        <view class="muted-text">正确率%</view>
+      </view>
+      <view class="app-card stat-item">
+        <view class="strong-number">{{stats.todayMinutes}}</view>
+        <view class="muted-text">今日分钟</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-title stat-title">常用入口</view>
+    <view class="app-card menu-card">
+      <view class="menu-item" bindtap="goBank">
+        <view class="menu-icon blue"><van-icon name="records" size="32rpx" /></view>
+        <view class="menu-content">
+          <view class="menu-title">题库管理</view>
+          <view class="tiny-text">管理 {{stats.bankCount}} 个题库</view>
+        </view>
+        <van-icon name="arrow" color="#9AA4B2" />
+      </view>
+      <view class="menu-divider"></view>
+      <view class="menu-item" bindtap="goUpload">
+        <view class="menu-icon indigo"><van-icon name="plus" size="32rpx" /></view>
+        <view class="menu-content">
+          <view class="menu-title">上传题目</view>
+          <view class="tiny-text">文本导入，自动解析</view>
+        </view>
+        <van-icon name="arrow" color="#9AA4B2" />
+      </view>
+      <view class="menu-divider"></view>
+      <view class="menu-item" bindtap="goReview">
+        <view class="menu-icon amber"><van-icon name="replay" size="32rpx" /></view>
+        <view class="menu-content">
+          <view class="menu-title">错题复习</view>
+          <view class="tiny-text">{{stats.wrongCount}} 道待复习 · {{stats.favoriteCount}} 道收藏</view>
+        </view>
+        <van-icon name="arrow" color="#9AA4B2" />
+      </view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-title stat-title">本地数据</view>
+    <view class="app-card local-card">
+      <view class="local-row">
+        <view>
+          <view class="local-title">Storage 本地版</view>
+          <view class="muted-text">当前不使用云开发、数据库或后端服务。</view>
+        </view>
+        <view class="pill">MVP</view>
+      </view>
+      <view class="local-grid">
+        <view class="local-chip">记录 {{stats.recordCount}}</view>
+        <view class="local-chip">错题 {{stats.wrongCount}}</view>
+        <view class="local-chip">收藏 {{stats.favoriteCount}}</view>
+      </view>
+      <button class="danger-btn clear-btn" bindtap="clearLocalData">清空本地数据</button>
+    </view>
+  </view>
+</view>

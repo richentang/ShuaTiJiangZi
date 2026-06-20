@@ -1,0 +1,44 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.toolbar {
+  display: flex;
+  gap: 20rpx;
+  margin: 32rpx 0;
+}
+
+.tool-btn {
+  flex: 1;
+  margin: 0;
+}
+
+.wrong-card {
+  margin-bottom: 24rpx;
+}
+
+.bank-name {
+  color: #2563eb;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.question {
+  margin-top: 14rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.line,
+.analysis {
+  margin-top: 12rpx;
+  color: #4b5563;
+  line-height: 1.6;
+}
+
+.analysis {
+  color: #111827;
+}

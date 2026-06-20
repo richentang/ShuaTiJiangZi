@@ -1,0 +1,707 @@
+const storage = require('../../utils/storage')
+const questionUtil = require('../../utils/question')
+
+const TYPE_OPTIONS = [
+  { label: '单选题', value: 'single', typeLabel: '选择题' },
+  { label: '多选题', value: 'multiple', typeLabel: '选择题' },
+  { label: '判断题', value: 'judge', typeLabel: '判断题' },
+  { label: '填空题', value: 'fill', typeLabel: '填空题' },
+  { label: '问答题', value: 'essay', typeLabel: '简答题' }
+]
+
+const TAB_ORDER = ['single', 'multiple', 'judge', 'fill', 'essay']
+
+function getTypeOption(type) {
+  return TYPE_OPTIONS.find(function (item) {
+    return item.value === type
+  }) || TYPE_OPTIONS[0]
+}
+
+function formatQuestionTitle(question, index) {
+  return Object.assign({}, questionUtil.decorateQuestion(Object.assign({}, question, {
+    sort: index
+  })), {
+    order: index + 1,
+    typeText: getTypeOption(question.type).label,
+    answerText: questionUtil.formatAnswerForDisplay(question) || '',
+    answerOrdered: !!question.answerOrdered,
+    caseSensitive: !!question.caseSensitive
+  })
+}
+
+function splitFillAnswers(answer) {
+  if (Array.isArray(answer)) {
+    return answer.slice()
+  }
+
+  return String(answer || '')
+    .split(/[\n,，|/;；#]+/)
+    .map(function (item) {
+      return item.trim()
+    })
+    .filter(Boolean)
+}
+
+function buildTabs(questions) {
+  const tabs = [{
+    key: 'all',
+    label: '全部',
+    count: questions.length
+  }]
+
+  TAB_ORDER.forEach(function (type) {
+    const count = questions.filter(function (item) {
+      return item.type === type
+    }).length
+
+    if (count > 0) {
+      tabs.push({
+        key: type,
+        label: getTypeOption(type).label,
+        count: count
+      })
+    }
+  })
+
+  return tabs
+}
+
+function getFilteredQuestions(questions, tabKey) {
+  if (tabKey === 'all') {
+    return questions
+  }
+
+  return questions.filter(function (item) {
+    return item.type === tabKey
+  })
+}
+
+function createChoiceEditor(question) {
+  const answerList = Array.isArray(question.answer) ? question.answer : [question.answer]
+  const optionSource = (question.optionList && question.optionList.length ? question.optionList : [{
+    key: 'A',
+    text: '选项一'
+  }, {
+    key: 'B',
+    text: '选项二'
+  }]).map(function (item, index) {
+    return {
+      id: storage.createId('option'),
+      key: item.key || String.fromCharCode(65 + index),
+      text: item.text || '',
+      checked: answerList.indexOf(item.key || String.fromCharCode(65 + index)) > -1
+    }
+  })
+
+  return {
+    id: question.id,
+    type: question.type,
+    typeIndex: TYPE_OPTIONS.findIndex(function (item) {
+      return item.value === question.type
+    }),
+    typeText: getTypeOption(question.type).label,
+    title: question.title,
+    options: optionSource,
+    answerItems: [],
+    answerText: question.answerText || '',
+    answerOrdered: !!question.answerOrdered,
+    caseSensitive: !!question.caseSensitive,
+    analysis: question.analysis || '',
+    materialLabel: question.materialLabel || '',
+    materialTitle: question.materialTitle || '',
+    materialContent: question.materialContent || ''
+  }
+}
+
+function createFillEditor(question) {
+  const answers = splitFillAnswers(question.answer)
+
+  return {
+    id: question.id,
+    type: question.type,
+    typeIndex: TYPE_OPTIONS.findIndex(function (item) {
+      return item.value === question.type
+    }),
+    typeText: getTypeOption(question.type).label,
+    title: question.title,
+    options: [],
+    answerItems: (answers.length ? answers : ['']).map(function (item) {
+      return {
+        id: storage.createId('answer'),
+        text: item
+      }
+    }),
+    answerText: question.answerText || '',
+    answerOrdered: !!question.answerOrdered,
+    caseSensitive: !!question.caseSensitive,
+    analysis: question.analysis || '',
+    materialLabel: question.materialLabel || '',
+    materialTitle: question.materialTitle || '',
+    materialContent: question.materialContent || ''
+  }
+}
+
+function createEssayEditor(question) {
+  return {
+    id: question.id,
+    type: question.type,
+    typeIndex: TYPE_OPTIONS.findIndex(function (item) {
+      return item.value === question.type
+    }),
+    typeText: getTypeOption(question.type).label,
+    title: question.title,
+    options: [],
+    answerItems: [],
+    answerText: question.answerText || '',
+    answerOrdered: false,
+    caseSensitive: false,
+    analysis: question.analysis || '',
+    materialLabel: question.materialLabel || '',
+    materialTitle: question.materialTitle || '',
+    materialContent: question.materialContent || ''
+  }
+}
+
+function createEditorFromQuestion(question) {
+  if (question.type === questionUtil.QUESTION_TYPES.FILL) {
+    return createFillEditor(question)
+  }
+
+  if (
+    question.type === questionUtil.QUESTION_TYPES.SINGLE ||
+    question.type === questionUtil.QUESTION_TYPES.MULTIPLE ||
+    question.type === questionUtil.QUESTION_TYPES.JUDGE
+  ) {
+    return createChoiceEditor(question)
+  }
+
+  return createEssayEditor(question)
+}
+
+function buildQuestionFromEditor(editor) {
+  const typeOption = getTypeOption(editor.type)
+  const raw = {
+    id: editor.id,
+    type: editor.type,
+    typeLabel: typeOption.typeLabel,
+    title: String(editor.title || '').trim(),
+    analysis: String(editor.analysis || '').trim(),
+    materialLabel: String(editor.materialLabel || '').trim(),
+    materialTitle: String(editor.materialTitle || '').trim(),
+    materialContent: String(editor.materialContent || '').trim(),
+    answerOrdered: !!editor.answerOrdered,
+    caseSensitive: !!editor.caseSensitive
+  }
+
+  if (
+    editor.type === questionUtil.QUESTION_TYPES.SINGLE ||
+    editor.type === questionUtil.QUESTION_TYPES.MULTIPLE ||
+    editor.type === questionUtil.QUESTION_TYPES.JUDGE
+  ) {
+    const options = (editor.options || []).map(function (item, index) {
+      return String.fromCharCode(65 + index) + '. ' + String(item.text || '').trim()
+    }).filter(function (item) {
+      return item.replace(/^[A-H]\.\s*/, '').trim()
+    })
+    const checkedKeys = (editor.options || []).filter(function (item) {
+      return item.checked
+    }).map(function (item, index, list) {
+      return item.key
+    })
+
+    raw.options = options
+    if (editor.type === questionUtil.QUESTION_TYPES.MULTIPLE) {
+      raw.answer = checkedKeys
+      raw.answerText = checkedKeys.join('、')
+    } else if (editor.type === questionUtil.QUESTION_TYPES.JUDGE) {
+      raw.answer = checkedKeys[0] || ''
+      raw.answerText = checkedKeys[0] || ''
+    } else {
+      raw.answer = checkedKeys[0] || ''
+      raw.answerText = checkedKeys[0] || ''
+    }
+  } else if (editor.type === questionUtil.QUESTION_TYPES.FILL) {
+    const answers = (editor.answerItems || []).map(function (item) {
+      return String(item.text || '').trim()
+    }).filter(Boolean)
+    raw.answer = answers
+    raw.answerText = answers.join(' / ')
+    raw.blankCount = answers.length
+  } else {
+    raw.answer = String(editor.answerText || '').trim()
+    raw.answerText = String(editor.answerText || '').trim()
+  }
+
+  return questionUtil.normalizeQuestion(raw, '', 0)
+}
+
+function createEmptyQuestion(type) {
+  const targetType = type || questionUtil.QUESTION_TYPES.SINGLE
+  const option = getTypeOption(targetType)
+
+  return formatQuestionTitle(questionUtil.normalizeQuestion({
+    id: storage.createId('draft_question'),
+    type: targetType,
+    typeLabel: option.typeLabel,
+    title: targetType === questionUtil.QUESTION_TYPES.FILL ? '新的填空题题干' : '新题目',
+    options: targetType === questionUtil.QUESTION_TYPES.FILL || targetType === questionUtil.QUESTION_TYPES.ESSAY
+      ? []
+      : ['A. 选项一', 'B. 选项二', 'C. 选项三', 'D. 选项四'],
+    answer: targetType === questionUtil.QUESTION_TYPES.FILL ? ['答案'] : (targetType === questionUtil.QUESTION_TYPES.ESSAY ? '参考答案' : 'A'),
+    answerText: targetType === questionUtil.QUESTION_TYPES.FILL ? '答案' : (targetType === questionUtil.QUESTION_TYPES.ESSAY ? '参考答案' : 'A'),
+    analysis: '',
+    materialLabel: '',
+    materialTitle: '',
+    materialContent: ''
+  }, '', 0), 0)
+}
+
+Page({
+  data: {
+    draftId: '',
+    bankName: '',
+    bankDescription: '',
+    targetBankId: '',
+    targetBankName: '',
+    questions: [],
+    filteredQuestions: [],
+    tabs: [],
+    activeTab: 'all',
+    showEditor: false,
+    editor: null,
+    typeOptions: TYPE_OPTIONS
+  },
+
+  onShow() {
+    storage.initStorage()
+    this.loadDraft()
+  },
+
+  loadDraft() {
+    const draft = storage.getImportDraft()
+
+    if (!draft || !draft.questions || !draft.questions.length) {
+      wx.showToast({
+        title: '草稿不存在',
+        icon: 'none'
+      })
+      setTimeout(function () {
+        wx.navigateBack({
+          delta: 1
+        })
+      }, 400)
+      return
+    }
+
+    const questions = draft.questions.map(formatQuestionTitle)
+    const tabs = buildTabs(questions)
+
+    this.setData({
+      draftId: draft.id,
+      bankName: draft.bank.name || '题库草稿',
+      bankDescription: draft.bank.description || '',
+      targetBankId: draft.targetBankId || '',
+      targetBankName: draft.targetBankName || '',
+      questions: questions,
+      tabs: tabs,
+      activeTab: 'all',
+      filteredQuestions: questions
+    })
+  },
+
+  refreshQuestionView(questions, activeTab) {
+    const nextQuestions = questions.map(formatQuestionTitle)
+    const tabs = buildTabs(nextQuestions)
+    const nextTab = tabs.some(function (item) {
+      return item.key === activeTab
+    }) ? activeTab : 'all'
+
+    this.setData({
+      questions: nextQuestions,
+      tabs: tabs,
+      activeTab: nextTab,
+      filteredQuestions: getFilteredQuestions(nextQuestions, nextTab)
+    })
+  },
+
+  persistDraft(nextQuestions) {
+    const current = storage.getImportDraft()
+    if (!current) {
+      return
+    }
+
+    storage.saveImportDraft(Object.assign({}, current, {
+      bank: Object.assign({}, current.bank, {
+        name: this.data.bankName,
+        description: this.data.bankDescription
+      }),
+      targetBankId: this.data.targetBankId,
+      targetBankName: this.data.targetBankName,
+      questions: nextQuestions.map(function (item) {
+        return buildQuestionFromEditor(createEditorFromQuestion(item))
+      })
+    }))
+  },
+
+  goBack() {
+    wx.navigateBack({
+      delta: 1
+    })
+  },
+
+  switchTab(event) {
+    const key = event.currentTarget.dataset.key
+    this.setData({
+      activeTab: key,
+      filteredQuestions: getFilteredQuestions(this.data.questions, key)
+    })
+  },
+
+  openEditor(event) {
+    const questionId = event.currentTarget.dataset.id
+    const question = this.data.questions.find(function (item) {
+      return item.id === questionId
+    })
+
+    if (!question) {
+      return
+    }
+
+    this.setData({
+      showEditor: true,
+      editor: createEditorFromQuestion(question)
+    })
+  },
+
+  closeEditor() {
+    this.setData({
+      showEditor: false,
+      editor: null
+    })
+  },
+
+  removeQuestion(event) {
+    const questionId = event.currentTarget.dataset.id
+    const questions = this.data.questions.filter(function (item) {
+      return item.id !== questionId
+    })
+
+    this.persistDraft(questions)
+    this.refreshQuestionView(questions, this.data.activeTab)
+    wx.showToast({
+      title: '已删除',
+      icon: 'success'
+    })
+  },
+
+  deleteEditingQuestion() {
+    if (!this.data.editor) {
+      return
+    }
+
+    const questionId = this.data.editor.id
+    const questions = this.data.questions.filter(function (item) {
+      return item.id !== questionId
+    })
+
+    this.closeEditor()
+    this.persistDraft(questions)
+    this.refreshQuestionView(questions, this.data.activeTab)
+    wx.showToast({
+      title: '已删除',
+      icon: 'success'
+    })
+  },
+
+  addQuestion() {
+    const question = createEmptyQuestion(this.data.activeTab === 'all' ? questionUtil.QUESTION_TYPES.SINGLE : this.data.activeTab)
+    const questions = this.data.questions.concat(question)
+    this.persistDraft(questions)
+    this.refreshQuestionView(questions, this.data.activeTab)
+    this.setData({
+      showEditor: true,
+      editor: createEditorFromQuestion(question)
+    })
+  },
+
+  onEditorTypeChange(event) {
+    const index = Number(event.detail.value || 0)
+    const option = TYPE_OPTIONS[index] || TYPE_OPTIONS[0]
+    const current = this.data.editor || createEditorFromQuestion(createEmptyQuestion(option.value))
+    const currentChoiceOptions = (current.options || []).map(function (item, optionIndex) {
+      return String.fromCharCode(65 + optionIndex) + '. ' + (item.text || '')
+    }).filter(Boolean)
+    const baseQuestion = questionUtil.normalizeQuestion({
+      id: current.id,
+      type: option.value,
+      typeLabel: option.typeLabel,
+      title: current.title,
+      options: option.value === questionUtil.QUESTION_TYPES.FILL || option.value === questionUtil.QUESTION_TYPES.ESSAY
+        ? []
+        : (option.value === questionUtil.QUESTION_TYPES.JUDGE
+          ? []
+          : (currentChoiceOptions.length ? currentChoiceOptions : ['A. 选项一', 'B. 选项二', 'C. 选项三', 'D. 选项四'])),
+      answer: option.value === questionUtil.QUESTION_TYPES.FILL
+        ? ['答案']
+        : (option.value === questionUtil.QUESTION_TYPES.ESSAY
+          ? current.answerText
+          : (option.value === questionUtil.QUESTION_TYPES.JUDGE ? '正确' : 'A')),
+      answerText: option.value === questionUtil.QUESTION_TYPES.FILL
+        ? '答案'
+        : (option.value === questionUtil.QUESTION_TYPES.ESSAY
+          ? current.answerText
+          : (option.value === questionUtil.QUESTION_TYPES.JUDGE ? '正确' : 'A')),
+      analysis: current.analysis,
+      materialLabel: current.materialLabel,
+      materialTitle: current.materialTitle,
+      materialContent: current.materialContent,
+      answerOrdered: current.answerOrdered,
+      caseSensitive: current.caseSensitive
+    }, '', 0)
+    const converted = createEditorFromQuestion(baseQuestion)
+
+    this.setData({
+      editor: converted
+    })
+  },
+
+  onEditorTitleInput(event) {
+    this.setData({
+      'editor.title': event.detail.value
+    })
+  },
+
+  onEditorAnalysisInput(event) {
+    this.setData({
+      'editor.analysis': event.detail.value
+    })
+  },
+
+  onEditorMaterialLabelInput(event) {
+    this.setData({
+      'editor.materialLabel': event.detail.value
+    })
+  },
+
+  onEditorMaterialTitleInput(event) {
+    this.setData({
+      'editor.materialTitle': event.detail.value
+    })
+  },
+
+  onEditorMaterialContentInput(event) {
+    this.setData({
+      'editor.materialContent': event.detail.value
+    })
+  },
+
+  onOptionInput(event) {
+    const index = Number(event.currentTarget.dataset.index)
+    const options = (this.data.editor.options || []).slice()
+    options[index] = Object.assign({}, options[index], {
+      text: event.detail.value
+    })
+
+    this.setData({
+      'editor.options': options
+    })
+  },
+
+  toggleOptionAnswer(event) {
+    const index = Number(event.currentTarget.dataset.index)
+    const editor = this.data.editor
+    const type = editor.type
+    const options = (editor.options || []).map(function (item, optionIndex) {
+      if (type === questionUtil.QUESTION_TYPES.MULTIPLE) {
+        return Object.assign({}, item, {
+          checked: optionIndex === index ? !item.checked : item.checked
+        })
+      }
+
+      return Object.assign({}, item, {
+        checked: optionIndex === index
+      })
+    })
+
+    this.setData({
+      'editor.options': options
+    })
+  },
+
+  addChoiceOption() {
+    const options = (this.data.editor.options || []).slice()
+    const key = this.data.editor.type === questionUtil.QUESTION_TYPES.JUDGE
+      ? String.fromCharCode(65 + options.length)
+      : String.fromCharCode(65 + options.length)
+
+    options.push({
+      id: storage.createId('option'),
+      key: key,
+      text: '',
+      checked: false
+    })
+
+    this.setData({
+      'editor.options': options
+    })
+  },
+
+  removeChoiceOption(event) {
+    const index = Number(event.currentTarget.dataset.index)
+    const options = (this.data.editor.options || []).slice()
+
+    if (options.length <= 2 && this.data.editor.type !== questionUtil.QUESTION_TYPES.JUDGE) {
+      wx.showToast({
+        title: '至少保留两个选项',
+        icon: 'none'
+      })
+      return
+    }
+
+    options.splice(index, 1)
+    const normalized = options.map(function (item, optionIndex) {
+      return Object.assign({}, item, {
+        key: String.fromCharCode(65 + optionIndex)
+      })
+    })
+
+    this.setData({
+      'editor.options': normalized
+    })
+  },
+
+  onFillAnswerInput(event) {
+    const index = Number(event.currentTarget.dataset.index)
+    const answerItems = (this.data.editor.answerItems || []).slice()
+    answerItems[index] = Object.assign({}, answerItems[index], {
+      text: event.detail.value
+    })
+
+    this.setData({
+      'editor.answerItems': answerItems
+    })
+  },
+
+  addFillAnswer() {
+    const answerItems = (this.data.editor.answerItems || []).slice()
+    answerItems.push({
+      id: storage.createId('answer'),
+      text: ''
+    })
+
+    this.setData({
+      'editor.answerItems': answerItems
+    })
+  },
+
+  removeFillAnswer(event) {
+    const index = Number(event.currentTarget.dataset.index)
+    const answerItems = (this.data.editor.answerItems || []).slice()
+
+    if (answerItems.length <= 1) {
+      wx.showToast({
+        title: '至少保留一个答案',
+        icon: 'none'
+      })
+      return
+    }
+
+    answerItems.splice(index, 1)
+    this.setData({
+      'editor.answerItems': answerItems
+    })
+  },
+
+  toggleAnswerOrdered() {
+    this.setData({
+      'editor.answerOrdered': !this.data.editor.answerOrdered
+    })
+  },
+
+  toggleCaseSensitive() {
+    this.setData({
+      'editor.caseSensitive': !this.data.editor.caseSensitive
+    })
+  },
+
+  onEssayAnswerInput(event) {
+    this.setData({
+      'editor.answerText': event.detail.value
+    })
+  },
+
+  saveQuestion() {
+    const editor = this.data.editor
+
+    if (!editor || !String(editor.title || '').trim()) {
+      wx.showToast({
+        title: '题干不能为空',
+        icon: 'none'
+      })
+      return
+    }
+
+    const question = formatQuestionTitle(buildQuestionFromEditor(editor), 0)
+    const questions = this.data.questions.map(function (item) {
+      return item.id === question.id ? question : item
+    })
+
+    this.closeEditor()
+    this.persistDraft(questions)
+    this.refreshQuestionView(questions, this.data.activeTab)
+    wx.showToast({
+      title: '保存成功',
+      icon: 'success'
+    })
+  },
+
+  confirmImport() {
+    if (!this.data.questions.length) {
+      wx.showToast({
+        title: '没有可上传的题目',
+        icon: 'none'
+      })
+      return
+    }
+
+    const bankName = String(this.data.bankName || '').trim() || '导入题库'
+    let bankId = this.data.targetBankId
+    let bank = bankId ? storage.getBankById(bankId) : null
+
+    if (!bank) {
+      bank = storage.upsertBank({
+        name: bankName,
+        description: this.data.bankDescription,
+        questionCount: 0
+      })
+      bankId = bank.id
+    } else {
+      bank = storage.upsertBank(Object.assign({}, bank, {
+        name: bankName,
+        description: this.data.bankDescription
+      }))
+    }
+
+    const existedQuestions = storage.getQuestionsByBankId(bankId)
+    const questionsToSave = this.data.questions.map(function (question, index) {
+      return questionUtil.normalizeQuestion(buildQuestionFromEditor(createEditorFromQuestion(question)), bankId, existedQuestions.length + index)
+    })
+
+    storage.saveQuestionsForBank(bankId, existedQuestions.concat(questionsToSave))
+    storage.saveSettings({
+      uploadBankId: bankId
+    })
+    storage.clearImportDraft()
+
+    wx.showModal({
+      title: '上传完成',
+      content: '已成功导入 ' + questionsToSave.length + ' 题。',
+      showCancel: false,
+      success: function () {
+        wx.switchTab({
+          url: '/pages/bank/index'
+        })
+      }
+    })
+  }
+})

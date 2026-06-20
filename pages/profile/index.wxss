@@ -1,0 +1,149 @@
+.profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  background: linear-gradient(135deg, #FFFFFF 0%, #EEF4FF 100%);
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 116rpx;
+  height: 116rpx;
+  flex-shrink: 0;
+  border-radius: 38rpx;
+  color: var(--app-primary);
+  background: #FFFFFF;
+  box-shadow: 0 12rpx 30rpx rgba(37, 99, 235, 0.12);
+}
+
+.profile-main {
+  min-width: 0;
+}
+
+.profile-title {
+  font-size: 36rpx;
+  line-height: 1.35;
+  font-weight: 900;
+  color: var(--app-text);
+}
+
+.profile-desc {
+  margin-top: 10rpx;
+  color: var(--app-text-2);
+  font-size: 23rpx;
+  line-height: 1.55;
+}
+
+.stat-title {
+  margin-bottom: 18rpx;
+}
+
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20rpx;
+}
+
+.stat-item {
+  min-height: 158rpx;
+}
+
+.stat-item .muted-text {
+  margin-top: 12rpx;
+}
+
+.menu-card {
+  padding: 8rpx 24rpx;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  min-height: 128rpx;
+}
+
+.menu-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68rpx;
+  height: 68rpx;
+  flex-shrink: 0;
+  border-radius: 22rpx;
+}
+
+.menu-icon.blue {
+  color: var(--app-primary);
+  background: var(--app-primary-soft);
+}
+
+.menu-icon.indigo {
+  color: #4F46E5;
+  background: #EEF2FF;
+}
+
+.menu-icon.amber {
+  color: #B45309;
+  background: #FFF7E6;
+}
+
+.menu-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.menu-title {
+  margin-bottom: 8rpx;
+  color: var(--app-text);
+  font-size: 28rpx;
+  font-weight: 900;
+}
+
+.menu-divider {
+  height: 1rpx;
+  margin-left: 88rpx;
+  background: var(--app-line);
+}
+
+.local-card {
+  padding: 28rpx;
+}
+
+.local-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18rpx;
+}
+
+.local-title {
+  margin-bottom: 8rpx;
+  color: var(--app-text);
+  font-size: 30rpx;
+  font-weight: 900;
+}
+
+.local-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+  margin-top: 24rpx;
+}
+
+.local-chip {
+  height: 52rpx;
+  line-height: 52rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  color: var(--app-text-2);
+  background: #F4F7FB;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.clear-btn {
+  margin-top: 28rpx;
+}

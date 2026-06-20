@@ -1,0 +1,38 @@
+.score-card {
+  margin-top: 32rpx;
+  text-align: center;
+}
+
+.accuracy {
+  font-size: 88rpx;
+  font-weight: 800;
+  color: #2563eb;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18rpx;
+  margin-top: 24rpx;
+}
+
+.stat-card {
+  text-align: center;
+}
+
+.stat-num {
+  font-size: 44rpx;
+  font-weight: 800;
+}
+
+.stat-num.right {
+  color: #15803d;
+}
+
+.stat-num.wrong {
+  color: #b91c1c;
+}
+
+.action-btn {
+  margin-top: 28rpx;
+}

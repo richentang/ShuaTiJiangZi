@@ -1,0 +1,101 @@
+.exam-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+}
+
+.bank-name {
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.type-tag {
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: #e0ecff;
+  color: #2563eb;
+  font-size: 24rpx;
+}
+
+.question-card {
+  margin-bottom: 24rpx;
+}
+
+.question-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.option-list {
+  margin-top: 28rpx;
+}
+
+.option-btn {
+  display: block;
+  width: 100%;
+  margin: 0 0 20rpx;
+  padding: 18rpx 24rpx;
+  text-align: left;
+  background: #f9fafb;
+  color: #1f2937;
+  border: 2rpx solid #e5e7eb;
+  border-radius: 8rpx;
+}
+
+.option-btn.active {
+  background: #eff6ff;
+  color: #2563eb;
+  border-color: #2563eb;
+}
+
+.answer-area {
+  margin-top: 28rpx;
+}
+
+.answer-input,
+.answer-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 2rpx solid #e5e7eb;
+  border-radius: 8rpx;
+  background: #f9fafb;
+  padding: 22rpx;
+}
+
+.answer-textarea {
+  min-height: 220rpx;
+}
+
+.result-card {
+  margin-bottom: 24rpx;
+  border-left: 8rpx solid #16a34a;
+}
+
+.result-card.wrong {
+  border-left-color: #dc2626;
+}
+
+.result-title {
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.result-card.right .result-title {
+  color: #15803d;
+}
+
+.result-card.wrong .result-title {
+  color: #b91c1c;
+}
+
+.result-line {
+  margin-top: 14rpx;
+  color: #4b5563;
+  line-height: 1.6;
+}
+
+.next-btn {
+  margin-top: 32rpx;
+}

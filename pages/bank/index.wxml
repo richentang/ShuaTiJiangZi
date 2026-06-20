@@ -1,0 +1,135 @@
+<view class="bank-page-shell">
+  <view class="bank-top-area">
+    <view class="search-box">
+      <van-icon name="search" size="34rpx" color="#C0C7D2" />
+      <input
+        class="search-input"
+        value="{{searchKeyword}}"
+        placeholder="搜题库名"
+        placeholder-class="search-placeholder"
+        confirm-type="search"
+        bindinput="onSearchInput"
+      />
+      <button wx:if="{{searchKeyword}}" class="search-clear" bindtap="clearSearch">
+        <van-icon name="cross" size="24rpx" color="#A0A8B7" />
+      </button>
+    </view>
+
+    <scroll-view class="tab-scroll" scroll-x enable-flex show-scrollbar="{{false}}">
+      <view class="tab-row">
+        <view
+          wx:for="{{topTabs}}"
+          wx:key="key"
+          class="tab-item {{activeTab === item.key ? 'active' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="switchTab"
+        >
+          {{item.label}}
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view class="bank-content">
+    <view class="section-block">
+      <view class="section-title">热门分类</view>
+      <scroll-view class="category-scroll" scroll-x enable-flex show-scrollbar="{{false}}">
+        <view class="category-row">
+          <view
+            wx:for="{{hotCategories}}"
+            wx:key="name"
+            class="category-card category-{{item.theme}}"
+            data-name="{{item.name}}"
+            bindtap="tapCategory"
+          >
+            <view class="category-year">2025</view>
+            <view class="category-name">{{item.name}}</view>
+            <view class="category-action">立即刷题</view>
+            <view class="category-decoration {{item.iconClass}}"></view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="section-block bank-list-block">
+      <view class="section-head bank-list-head">
+        <view class="section-title hot-title">热门题库</view>
+        <button class="create-entry" bindtap="openCreate">
+          <van-icon name="plus" size="24rpx" />
+          <text>新建题库</text>
+        </button>
+      </view>
+
+      <view wx:if="{{filteredBanks.length == 0}}" class="empty-panel">
+        <view class="empty-panel__icon">
+          <van-icon name="records" size="72rpx" />
+        </view>
+        <view class="empty-panel__title">{{banks.length ? '没有匹配的题库' : '还没有题库'}}</view>
+        <view class="empty-panel__desc">{{banks.length ? '换个关键词试试，或者新建一个题库。' : '先创建一个题库，再去上传页面导入题目。'}}</view>
+        <button class="primary-btn empty-panel__btn" bindtap="openCreate">新建题库</button>
+      </view>
+
+      <view wx:else class="bank-rank-list">
+        <view wx:for="{{filteredBanks}}" wx:key="id" class="bank-rank-item">
+          <view class="bank-rank-main" data-id="{{item.id}}" data-count="{{item.questionCount}}" bindtap="startQuiz">
+            <view class="bank-rank-index">{{index + 1}}</view>
+            <view class="bank-rank-info">
+              <view class="bank-rank-name-row">
+                <view class="bank-rank-name">{{item.name}}</view>
+                <view class="bank-rank-count">{{item.questionCount}}题</view>
+              </view>
+              <view class="bank-rank-desc">{{item.description || '点击进入开始刷题或背题'}}</view>
+              <view class="bank-rank-meta">
+                <view class="bank-meta-pill">更新 {{item.updatedText}}</view>
+                <view class="bank-rank-status">{{item.questionCount > 0 ? '可开始练习' : '等待导入题目'}}</view>
+              </view>
+            </view>
+          </view>
+
+          <view class="bank-rank-actions">
+            <button class="list-action list-action-secondary" data-id="{{item.id}}" bindtap="goUpload">加题</button>
+            <button class="list-action list-action-ghost" data-id="{{item.id}}" data-count="{{item.questionCount}}" bindtap="startRecite">背题</button>
+            <button class="list-action list-action-primary" data-id="{{item.id}}" data-count="{{item.questionCount}}" bindtap="startQuiz">刷题</button>
+            <button class="list-action-icon" data-id="{{item.id}}" bindtap="deleteBank">
+              <van-icon name="delete-o" size="28rpx" color="#A0A8B7" />
+            </button>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <van-popup show="{{showCreate}}" round position="bottom" custom-style="background: transparent;" bind:close="closeCreate">
+    <view class="create-panel">
+      <view class="create-head">
+        <view>
+          <view class="create-title">新建题库</view>
+          <view class="muted-text">给这组题目起一个清晰的名字。</view>
+        </view>
+        <button class="close-btn" bindtap="closeCreate">
+          <van-icon name="cross" size="30rpx" />
+        </button>
+      </view>
+
+      <view class="form-card">
+        <van-field
+          value="{{form.name}}"
+          label="名称"
+          placeholder="例如：软件工程期末题库"
+          border="{{false}}"
+          bind:change="onNameInput"
+        />
+        <view class="field-divider"></view>
+        <van-field
+          value="{{form.description}}"
+          label="描述"
+          placeholder="选填，写下题库用途"
+          border="{{false}}"
+          bind:change="onDescInput"
+        />
+      </view>
+
+      <button class="primary-btn create-btn" bindtap="createBank">保存题库</button>
+    </view>
+  </van-popup>
+</view>

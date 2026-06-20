@@ -1,0 +1,106 @@
+const storage = require('../../utils/storage')
+const questionUtil = require('../../utils/question')
+
+function formatDate(timestamp) {
+  if (!timestamp) {
+    return ''
+  }
+
+  const date = new Date(timestamp)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hour = String(date.getHours()).padStart(2, '0')
+  const minute = String(date.getMinutes()).padStart(2, '0')
+  return month + '-' + day + ' ' + hour + ':' + minute
+}
+
+Page({
+  data: {
+    wrongItems: [],
+    stats: {
+      total: 0,
+      single: 0,
+      fill: 0,
+      essay: 0
+    }
+  },
+
+  onShow() {
+    storage.initStorage()
+    this.loadWrongQuestions()
+  },
+
+  onPullDownRefresh() {
+    this.loadWrongQuestions()
+    wx.stopPullDownRefresh()
+  },
+
+  loadWrongQuestions() {
+    const wrongQuestions = storage.getWrongQuestions()
+    const banks = storage.getBanks()
+    const items = wrongQuestions.map(function (wrongItem) {
+      const question = storage.getQuestionById(wrongItem.questionId)
+      if (!question) {
+        return null
+      }
+
+      const bank = banks.find(function (item) {
+        return item.id === question.bankId
+      })
+      const decoratedQuestion = questionUtil.decorateQuestion(question)
+
+      return {
+        id: wrongItem.questionId,
+        bankId: question.bankId,
+        bankName: bank ? bank.name : '未知题库',
+        typeText: decoratedQuestion.typeText,
+        title: question.title,
+        userAnswer: wrongItem.userAnswer || '未作答',
+        answer: wrongItem.answer || question.answer,
+        analysis: question.analysis,
+        updatedText: formatDate(wrongItem.updatedAt)
+      }
+    }).filter(Boolean)
+
+    this.setData({
+      wrongItems: items,
+      stats: {
+        total: items.length,
+        single: items.filter(function (item) { return item.typeText === '选择题' }).length,
+        fill: items.filter(function (item) { return item.typeText === '填空题' }).length,
+        essay: items.filter(function (item) { return item.typeText === '简答题' }).length
+      }
+    })
+  },
+
+  startReview() {
+    if (!this.data.wrongItems.length) {
+      wx.showToast({
+        title: '暂无待复习题',
+        icon: 'none'
+      })
+      return
+    }
+
+    wx.navigateTo({
+      url: '/pages/quiz/index?mode=wrong'
+    })
+  },
+
+  removeWrong(event) {
+    const questionId = event.currentTarget.dataset.id
+    storage.removeWrongQuestion(questionId)
+    this.loadWrongQuestions()
+
+    wx.showToast({
+      title: '已移除',
+      icon: 'success'
+    })
+  },
+
+  goUpload() {
+    wx.switchTab({
+      url: '/pages/upload/index'
+    })
+  }
+})

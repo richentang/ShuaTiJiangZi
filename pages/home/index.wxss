@@ -1,0 +1,369 @@
+.home-page {
+  min-height: 100vh;
+  padding-bottom: calc(130rpx + env(safe-area-inset-bottom));
+  background: #F2F3F6;
+}
+
+.top-area {
+  min-height: 490rpx;
+  padding: 78rpx 28rpx 30rpx;
+  background: linear-gradient(180deg, #D7EAFB 0%, #EDF5FF 72%, #F7FAFF 100%);
+}
+
+.notice-card {
+  display: flex;
+  align-items: center;
+  height: 78rpx;
+  padding: 0 24rpx;
+  border-radius: 18rpx;
+  background: #FFFFFF;
+  box-shadow: 0 10rpx 26rpx rgba(70, 110, 160, 0.08);
+}
+
+.notice-label {
+  margin-left: 8rpx;
+  color: #F59E0B;
+  font-size: 23rpx;
+  font-weight: 900;
+}
+
+.notice-text {
+  flex: 1;
+  min-width: 0;
+  margin-left: 16rpx;
+  overflow: hidden;
+  color: #4B5563;
+  font-size: 23rpx;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.quick-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14rpx;
+  margin-top: 30rpx;
+}
+
+.import-card {
+  min-height: 348rpx;
+  padding: 34rpx 30rpx;
+  border-radius: 16rpx;
+  background: linear-gradient(135deg, #2F73E6 0%, #76B8FF 100%);
+  box-shadow: 0 14rpx 28rpx rgba(47, 115, 230, 0.22);
+}
+
+.import-title {
+  color: #FFFFFF;
+  font-size: 34rpx;
+  font-weight: 900;
+}
+
+.file-row {
+  display: flex;
+  gap: 18rpx;
+  margin-top: 44rpx;
+}
+
+.file-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 50%;
+  color: #FFFFFF;
+  border: 12rpx solid rgba(255, 255, 255, 0.74);
+  font-size: 30rpx;
+  font-weight: 900;
+}
+
+.file-dot.word {
+  background: #4B8DFF;
+}
+
+.file-dot.excel {
+  background: #29C96F;
+}
+
+.file-dot.text {
+  background: #7567E8;
+}
+
+.import-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  height: 42rpx;
+  margin-top: 48rpx;
+  padding: 0 20rpx;
+  border-radius: 999rpx;
+  color: #2F73E6;
+  background: #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 900;
+}
+
+.mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14rpx;
+}
+
+.mini-card {
+  position: relative;
+  min-height: 167rpx;
+  padding: 22rpx;
+  overflow: hidden;
+  border-radius: 8rpx;
+  background: #FFFFFF;
+  box-shadow: 0 8rpx 22rpx rgba(23, 32, 51, 0.16);
+}
+
+.mini-card.memory {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.mini-title {
+  color: #2F2F39;
+  font-size: 28rpx;
+  font-weight: 900;
+}
+
+.mini-title.small {
+  margin-top: 12rpx;
+  color: #4B5563;
+  font-size: 24rpx;
+}
+
+.mini-desc {
+  margin-top: 6rpx;
+  color: #B5BECA;
+  font-size: 18rpx;
+  font-weight: 700;
+}
+
+.mini-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 58rpx;
+  height: 58rpx;
+  border-radius: 16rpx;
+}
+
+.mini-icon.book {
+  color: #6659E8;
+  background: #EEF0FF;
+}
+
+.mini-icon.rotate {
+  color: #E4A11B;
+  background: #FFF5E3;
+}
+
+.mini-icon.cards {
+  position: relative;
+  margin-bottom: 10rpx;
+}
+
+.card-piece {
+  position: absolute;
+  width: 42rpx;
+  height: 54rpx;
+  border-radius: 6rpx;
+}
+
+.card-piece.yellow {
+  left: 0;
+  transform: rotate(-13deg);
+  background: #FFD95B;
+}
+
+.card-piece.green {
+  right: 0;
+  transform: rotate(10deg);
+  background: #25D17C;
+}
+
+.data-box {
+  position: absolute;
+  right: 16rpx;
+  bottom: 16rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 88rpx;
+  height: 98rpx;
+  border: 2rpx solid #FF4D5A;
+  color: #FF4D5A;
+  font-size: 28rpx;
+  line-height: 1.25;
+  text-align: center;
+  background: #FFFFFF;
+}
+
+.mini-card.data {
+  border: 4rpx solid #AEEBFF;
+  box-shadow: 0 8rpx 22rpx rgba(39, 189, 255, 0.20);
+}
+
+.banner-wrap {
+  padding: 0 0 30rpx;
+  background: #FFFFFF;
+  box-shadow: 0 8rpx 14rpx rgba(37, 99, 235, 0.18);
+}
+
+.banner-swiper {
+  height: 330rpx;
+}
+
+.banner-card {
+  height: 300rpx;
+  padding: 0 28rpx;
+}
+
+.banner-image,
+.banner-placeholder {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.banner-placeholder {
+  position: relative;
+  padding: 34rpx 34rpx;
+  overflow: hidden;
+  background: linear-gradient(135deg, #F3F1FF 0%, #EAF3FF 100%);
+}
+
+.banner-title {
+  color: #6875DA;
+  font-size: 52rpx;
+  line-height: 1.2;
+  font-weight: 900;
+  text-shadow: 0 4rpx 0 rgba(255, 255, 255, 0.8);
+}
+
+.banner-desc {
+  margin-top: 10rpx;
+  color: #4B73D9;
+  font-size: 26rpx;
+  font-weight: 800;
+}
+
+.banner-tags {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 14rpx 20rpx;
+  margin-top: 22rpx;
+}
+
+.banner-tag {
+  height: 42rpx;
+  line-height: 42rpx;
+  padding: 0 20rpx;
+  border-radius: 999rpx;
+  color: #FFFFFF;
+  background: #5DA2FF;
+  font-size: 22rpx;
+  font-weight: 900;
+}
+
+.banner-mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -34%);
+  color: #FF2020;
+  font-size: 56rpx;
+  font-weight: 500;
+}
+
+.recent-section {
+  min-height: 430rpx;
+  padding: 34rpx 28rpx 0;
+  background: #F2F3F6;
+}
+
+.tab-row {
+  display: flex;
+  gap: 42rpx;
+}
+
+.tab-item {
+  position: relative;
+  color: #7A808A;
+  font-size: 26rpx;
+  font-weight: 900;
+}
+
+.tab-item.active {
+  color: #111827;
+}
+
+.tab-item.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -10rpx;
+  width: 28rpx;
+  height: 4rpx;
+  border-radius: 999rpx;
+  background: #2563EB;
+}
+
+.empty-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 300rpx;
+  color: #AAB7D4;
+}
+
+.empty-illustration {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 150rpx;
+  height: 130rpx;
+  color: #B8C7E8;
+}
+
+.empty-text {
+  margin-top: 12rpx;
+  color: #8E96A3;
+  font-size: 24rpx;
+}
+
+.recent-list {
+  margin-top: 36rpx;
+}
+
+.recent-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 92rpx;
+  margin-bottom: 16rpx;
+  padding: 18rpx 22rpx;
+  border-radius: 18rpx;
+  background: #FFFFFF;
+}
+
+.recent-name {
+  color: #172033;
+  font-size: 26rpx;
+  font-weight: 900;
+}
+
+.recent-desc {
+  margin-top: 8rpx;
+  color: #8A94A6;
+  font-size: 21rpx;
+}

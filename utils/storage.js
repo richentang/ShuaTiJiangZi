@@ -1,0 +1,345 @@
+const STORAGE_KEYS = {
+  QUESTION_BANKS: 'QUESTION_BANKS',
+  QUESTIONS: 'QUESTIONS',
+  STUDY_RECORDS: 'STUDY_RECORDS',
+  WRONG_QUESTIONS: 'WRONG_QUESTIONS',
+  FAVORITE_QUESTIONS: 'FAVORITE_QUESTIONS',
+  APP_SETTINGS: 'APP_SETTINGS',
+  IMPORT_DRAFT: 'IMPORT_DRAFT'
+}
+
+const DEFAULT_SETTINGS = {
+  dailyGoalMinutes: 20,
+  createdAt: '',
+  updatedAt: ''
+}
+
+function now() {
+  return Date.now()
+}
+
+function createId(prefix) {
+  return prefix + '_' + now() + '_' + Math.floor(Math.random() * 10000)
+}
+
+function clone(data) {
+  return JSON.parse(JSON.stringify(data))
+}
+
+function get(key, fallback) {
+  const value = wx.getStorageSync(key)
+  if (value === '' || value === undefined || value === null) {
+    return clone(fallback)
+  }
+  return value
+}
+
+function set(key, value) {
+  wx.setStorageSync(key, value)
+  return value
+}
+
+function remove(key) {
+  wx.removeStorageSync(key)
+}
+
+function clearAll() {
+  Object.keys(STORAGE_KEYS).forEach(function (name) {
+    remove(STORAGE_KEYS[name])
+  })
+  initStorage()
+}
+
+function initStorage() {
+  if (!wx.getStorageSync(STORAGE_KEYS.QUESTION_BANKS)) {
+    set(STORAGE_KEYS.QUESTION_BANKS, [])
+  }
+  if (!wx.getStorageSync(STORAGE_KEYS.QUESTIONS)) {
+    set(STORAGE_KEYS.QUESTIONS, [])
+  }
+  if (!wx.getStorageSync(STORAGE_KEYS.STUDY_RECORDS)) {
+    set(STORAGE_KEYS.STUDY_RECORDS, [])
+  }
+  if (!wx.getStorageSync(STORAGE_KEYS.WRONG_QUESTIONS)) {
+    set(STORAGE_KEYS.WRONG_QUESTIONS, [])
+  }
+  if (!wx.getStorageSync(STORAGE_KEYS.FAVORITE_QUESTIONS)) {
+    set(STORAGE_KEYS.FAVORITE_QUESTIONS, [])
+  }
+  if (!wx.getStorageSync(STORAGE_KEYS.APP_SETTINGS)) {
+    const timestamp = now()
+    set(STORAGE_KEYS.APP_SETTINGS, Object.assign({}, DEFAULT_SETTINGS, {
+      createdAt: timestamp,
+      updatedAt: timestamp
+    }))
+  }
+}
+
+function getBanks() {
+  return get(STORAGE_KEYS.QUESTION_BANKS, [])
+}
+
+function saveBanks(banks) {
+  return set(STORAGE_KEYS.QUESTION_BANKS, banks || [])
+}
+
+function getBankById(bankId) {
+  return getBanks().find(function (bank) {
+    return bank.id === bankId
+  }) || null
+}
+
+function upsertBank(bank) {
+  const banks = getBanks()
+  const timestamp = now()
+  const nextBank = Object.assign({}, bank, {
+    id: bank.id || createId('bank'),
+    createdAt: bank.createdAt || timestamp,
+    updatedAt: timestamp,
+    questionCount: bank.questionCount || 0
+  })
+  const index = banks.findIndex(function (item) {
+    return item.id === nextBank.id
+  })
+
+  if (index > -1) {
+    banks[index] = Object.assign({}, banks[index], nextBank)
+  } else {
+    banks.unshift(nextBank)
+  }
+
+  saveBanks(banks)
+  return nextBank
+}
+
+function removeBank(bankId) {
+  const removedQuestionIds = getQuestionsByBankId(bankId).map(function (question) {
+    return question.id
+  })
+
+  saveBanks(getBanks().filter(function (bank) {
+    return bank.id !== bankId
+  }))
+  saveQuestions(getQuestions().filter(function (question) {
+    return question.bankId !== bankId
+  }))
+  saveWrongQuestions(getWrongQuestions().filter(function (item) {
+    return item.bankId !== bankId
+  }))
+  saveFavoriteQuestions(getFavoriteQuestions().filter(function (questionId) {
+    return removedQuestionIds.indexOf(questionId) === -1
+  }))
+}
+
+function getQuestions() {
+  return get(STORAGE_KEYS.QUESTIONS, [])
+}
+
+function saveQuestions(questions) {
+  return set(STORAGE_KEYS.QUESTIONS, questions || [])
+}
+
+function getQuestionById(questionId) {
+  return getQuestions().find(function (question) {
+    return question.id === questionId
+  }) || null
+}
+
+function getQuestionsByBankId(bankId) {
+  return getQuestions().filter(function (question) {
+    return question.bankId === bankId
+  })
+}
+
+function saveQuestionsForBank(bankId, questions) {
+  const otherQuestions = getQuestions().filter(function (question) {
+    return question.bankId !== bankId
+  })
+  const timestamp = now()
+  const normalizedQuestions = (questions || []).map(function (question, index) {
+    return Object.assign({}, question, {
+      id: question.id || createId('question'),
+      bankId: bankId,
+      difficulty: question.difficulty || 'normal',
+      tags: question.tags || [],
+      createdAt: question.createdAt || timestamp,
+      sort: question.sort === undefined ? index : question.sort
+    })
+  })
+
+  saveQuestions(otherQuestions.concat(normalizedQuestions))
+  updateBankQuestionCount(bankId)
+  return normalizedQuestions
+}
+
+function upsertQuestion(question) {
+  const questions = getQuestions()
+  const timestamp = now()
+  const nextQuestion = Object.assign({}, question, {
+    id: question.id || createId('question'),
+    createdAt: question.createdAt || timestamp,
+    difficulty: question.difficulty || 'normal',
+    tags: question.tags || []
+  })
+  const index = questions.findIndex(function (item) {
+    return item.id === nextQuestion.id
+  })
+
+  if (index > -1) {
+    questions[index] = Object.assign({}, questions[index], nextQuestion)
+  } else {
+    questions.push(nextQuestion)
+  }
+
+  saveQuestions(questions)
+  updateBankQuestionCount(nextQuestion.bankId)
+  return nextQuestion
+}
+
+function updateBankQuestionCount(bankId) {
+  const banks = getBanks()
+  const index = banks.findIndex(function (bank) {
+    return bank.id === bankId
+  })
+
+  if (index === -1) {
+    return
+  }
+
+  banks[index] = Object.assign({}, banks[index], {
+    questionCount: getQuestionsByBankId(bankId).length,
+    updatedAt: now()
+  })
+  saveBanks(banks)
+}
+
+function getStudyRecords() {
+  return get(STORAGE_KEYS.STUDY_RECORDS, [])
+}
+
+function saveStudyRecords(records) {
+  return set(STORAGE_KEYS.STUDY_RECORDS, records || [])
+}
+
+function addStudyRecord(record) {
+  const timestamp = now()
+  const nextRecord = Object.assign({}, record, {
+    id: record.id || createId('record'),
+    answeredAt: record.answeredAt || timestamp
+  })
+  const records = getStudyRecords()
+  records.unshift(nextRecord)
+  saveStudyRecords(records)
+  return nextRecord
+}
+
+function getWrongQuestions() {
+  return get(STORAGE_KEYS.WRONG_QUESTIONS, [])
+}
+
+function saveWrongQuestions(items) {
+  return set(STORAGE_KEYS.WRONG_QUESTIONS, items || [])
+}
+
+function addWrongQuestion(payload) {
+  const items = getWrongQuestions().filter(function (item) {
+    return item.questionId !== payload.questionId
+  })
+  items.unshift(Object.assign({}, payload, {
+    updatedAt: now()
+  }))
+  saveWrongQuestions(items)
+}
+
+function removeWrongQuestion(questionId) {
+  saveWrongQuestions(getWrongQuestions().filter(function (item) {
+    return item.questionId !== questionId
+  }))
+}
+
+function getFavoriteQuestions() {
+  return get(STORAGE_KEYS.FAVORITE_QUESTIONS, [])
+}
+
+function saveFavoriteQuestions(questionIds) {
+  return set(STORAGE_KEYS.FAVORITE_QUESTIONS, questionIds || [])
+}
+
+function isFavorite(questionId) {
+  return getFavoriteQuestions().indexOf(questionId) > -1
+}
+
+function toggleFavorite(questionId) {
+  const favorites = getFavoriteQuestions()
+  const index = favorites.indexOf(questionId)
+
+  if (index > -1) {
+    favorites.splice(index, 1)
+    saveFavoriteQuestions(favorites)
+    return false
+  }
+
+  favorites.unshift(questionId)
+  saveFavoriteQuestions(favorites)
+  return true
+}
+
+function getSettings() {
+  return get(STORAGE_KEYS.APP_SETTINGS, DEFAULT_SETTINGS)
+}
+
+function saveSettings(settings) {
+  return set(STORAGE_KEYS.APP_SETTINGS, Object.assign({}, getSettings(), settings, {
+    updatedAt: now()
+  }))
+}
+
+function getImportDraft() {
+  return get(STORAGE_KEYS.IMPORT_DRAFT, null)
+}
+
+function saveImportDraft(draft) {
+  return set(STORAGE_KEYS.IMPORT_DRAFT, draft || null)
+}
+
+function clearImportDraft() {
+  remove(STORAGE_KEYS.IMPORT_DRAFT)
+}
+
+module.exports = {
+  STORAGE_KEYS: STORAGE_KEYS,
+  initStorage: initStorage,
+  clearAll: clearAll,
+  get: get,
+  set: set,
+  remove: remove,
+  createId: createId,
+  getBanks: getBanks,
+  saveBanks: saveBanks,
+  getBankById: getBankById,
+  upsertBank: upsertBank,
+  removeBank: removeBank,
+  getQuestions: getQuestions,
+  saveQuestions: saveQuestions,
+  getQuestionById: getQuestionById,
+  getQuestionsByBankId: getQuestionsByBankId,
+  saveQuestionsForBank: saveQuestionsForBank,
+  upsertQuestion: upsertQuestion,
+  updateBankQuestionCount: updateBankQuestionCount,
+  getStudyRecords: getStudyRecords,
+  saveStudyRecords: saveStudyRecords,
+  addStudyRecord: addStudyRecord,
+  getWrongQuestions: getWrongQuestions,
+  saveWrongQuestions: saveWrongQuestions,
+  addWrongQuestion: addWrongQuestion,
+  removeWrongQuestion: removeWrongQuestion,
+  getFavoriteQuestions: getFavoriteQuestions,
+  saveFavoriteQuestions: saveFavoriteQuestions,
+  isFavorite: isFavorite,
+  toggleFavorite: toggleFavorite,
+  getSettings: getSettings,
+  saveSettings: saveSettings,
+  getImportDraft: getImportDraft,
+  saveImportDraft: saveImportDraft,
+  clearImportDraft: clearImportDraft
+}

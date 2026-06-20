@@ -1,0 +1,66 @@
+<view class="page exam-page">
+  <view wx:if="{{!currentQuestion}}" class="empty card">
+    暂无可练习题目
+  </view>
+
+  <block wx:else>
+    <view class="exam-head">
+      <view>
+        <view class="bank-name">{{bankName}}</view>
+        <view class="muted">进度 {{progressText}}</view>
+      </view>
+      <view class="type-tag">{{currentQuestion.type}}</view>
+    </view>
+
+    <view class="card question-card">
+      <view class="question-title">{{currentIndex + 1}}. {{currentQuestion.question}}</view>
+
+      <view wx:if="{{currentQuestion.type == 'single'}}" class="option-list">
+        <button
+          wx:for="{{currentQuestion.options}}"
+          wx:key="*this"
+          class="option-btn {{selectedOption == optionKeys[index] ? 'active' : ''}}"
+          data-value="{{optionKeys[index]}}"
+          bindtap="selectOption"
+        >
+          {{item}}
+        </button>
+      </view>
+
+      <view wx:elif="{{currentQuestion.type == 'fill'}}" class="answer-area">
+        <input
+          class="answer-input"
+          value="{{userAnswer}}"
+          disabled="{{submitted}}"
+          placeholder="请输入答案"
+          bindinput="onInputAnswer"
+        />
+      </view>
+
+      <view wx:elif="{{currentQuestion.type == 'essay'}}" class="answer-area">
+        <textarea
+          class="answer-textarea"
+          value="{{userAnswer}}"
+          disabled="{{submitted}}"
+          placeholder="请输入简答内容"
+          bindinput="onInputAnswer"
+        />
+      </view>
+    </view>
+
+    <view wx:if="{{judgeResult}}" class="card result-card {{judgeResult.correct ? 'right' : 'wrong'}}">
+      <view class="result-title">{{judgeResult.correct ? '回答正确' : '回答错误'}}</view>
+      <view class="result-line">解析：{{judgeResult.analysis}}</view>
+      <view wx:if="{{currentQuestion.type != 'essay' && currentQuestion.answer}}" class="result-line">
+        标准答案：{{currentQuestion.answer}}
+      </view>
+      <view wx:if="{{currentQuestion.type == 'essay'}}" class="result-line">
+        关键词：{{currentQuestion.keywords}}
+      </view>
+    </view>
+
+    <button class="primary-btn next-btn" bindtap="submitOrNext">
+      {{submitted ? (currentIndex + 1 == questions.length ? '查看结果' : '下一题') : '提交答案'}}
+    </button>
+  </block>
+</view>
