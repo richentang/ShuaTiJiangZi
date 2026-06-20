@@ -1,6 +1,7 @@
 const bankService = require('./bankService')
+const pako = require('./pako')
 
-const SUPPORTED_EXTS = ['txt', 'md', 'docx', 'pdf']
+const SUPPORTED_EXTS = ['txt', 'md', 'docx', 'pdf', 'xlsx']
 
 function getFileExt(fileName) {
   const parts = String(fileName || '').split('.')
@@ -103,6 +104,7 @@ function extractDocxText(documentXml) {
 function extractPdfText(pdfText) {
   const fragments = []
   const literalReg = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj/g
+  const hexReg = /<([0-9A-Fa-f\s]+)>\s*Tj/g
   const arrayReg = /\[(.*?)\]\s*TJ/g
   let match
 
@@ -110,9 +112,14 @@ function extractPdfText(pdfText) {
     fragments.push(unescapePdfString(match[1]))
   }
 
+  while ((match = hexReg.exec(pdfText))) {
+    fragments.push(decodePdfHexString(match[1]))
+  }
+
   while ((match = arrayReg.exec(pdfText))) {
     const segment = match[1]
     const stringReg = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g
+    const hexStringReg = /<([0-9A-Fa-f\s]+)>/g
     let stringMatch
     const line = []
 
@@ -120,12 +127,577 @@ function extractPdfText(pdfText) {
       line.push(unescapePdfString(stringMatch[1]))
     }
 
+    while ((stringMatch = hexStringReg.exec(segment))) {
+      line.push(decodePdfHexString(stringMatch[1]))
+    }
+
     if (line.length) {
       fragments.push(line.join(''))
     }
   }
 
-  return normalizeText(fragments.join('\n'))
+  return normalizePdfText(fragments.join('\n'))
+}
+
+function bytesToLatin1(bytes) {
+  let text = ''
+  const chunkSize = 8192
+
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    text += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize))
+  }
+
+  return text
+}
+
+function parsePdfObjects(pdfText) {
+  const objects = {}
+  const objectReg = /(\d+)\s+0\s+obj\s*([\s\S]*?)\s*endobj/g
+  let match
+
+  while ((match = objectReg.exec(pdfText))) {
+    objects[match[1]] = match[2]
+  }
+
+  return objects
+}
+
+function extractPdfStream(objectText) {
+  const match = String(objectText || '').match(/stream\r?\n?([\s\S]*?)\r?\n?endstream/)
+  return match ? match[1] : ''
+}
+
+function inflatePdfStream(streamText) {
+  const bytes = new Uint8Array(streamText.length)
+
+  for (let i = 0; i < streamText.length; i += 1) {
+    bytes[i] = streamText.charCodeAt(i) & 0xff
+  }
+
+  return bytesToLatin1(pako.inflate(bytes))
+}
+
+function getPdfStreamText(objectText) {
+  const stream = extractPdfStream(objectText)
+  if (!stream) {
+    return ''
+  }
+
+  if (/\/FlateDecode/.test(objectText)) {
+    try {
+      return inflatePdfStream(stream)
+    } catch (error) {
+      return ''
+    }
+  }
+
+  return stream
+}
+
+function parseUnicodeMap(cmapText) {
+  const map = {}
+  const charReg = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g
+  let match
+
+  while ((match = charReg.exec(String(cmapText || '')))) {
+    map[match[1].toUpperCase()] = hexToUnicodeText(match[2])
+  }
+
+  return map
+}
+
+function buildPdfFontMaps(objects) {
+  const maps = {}
+
+  Object.keys(objects).forEach(function (objectId) {
+    const objectText = objects[objectId]
+    const fontNameMatch = objectText.match(/\/BaseFont\/([^/\s]+)/)
+    const toUnicodeMatch = objectText.match(/\/ToUnicode\s+(\d+)\s+0\s+R/)
+
+    if (!fontNameMatch || !toUnicodeMatch || !objects[toUnicodeMatch[1]]) {
+      return
+    }
+
+    const fontName = fontNameMatch[1]
+    const cmapText = getPdfStreamText(objects[toUnicodeMatch[1]])
+    const map = parseUnicodeMap(cmapText)
+    maps[fontName] = map
+    maps[fontName.split('+')[0]] = map
+  })
+
+  return maps
+}
+
+function hexToUnicodeText(hexText) {
+  const hex = String(hexText || '').replace(/\s+/g, '')
+  let text = ''
+
+  for (let i = 0; i + 3 < hex.length; i += 4) {
+    const code = parseInt(hex.slice(i, i + 4), 16)
+    if (!Number.isNaN(code)) {
+      text += String.fromCharCode(code)
+    }
+  }
+
+  return text
+}
+
+function decodePdfHexWithMap(hexText, fontMap) {
+  const hex = String(hexText || '').replace(/\s+/g, '').toUpperCase()
+  let text = ''
+
+  for (let i = 0; i + 3 < hex.length; i += 4) {
+    const key = hex.slice(i, i + 4)
+    text += fontMap && fontMap[key] !== undefined
+      ? fontMap[key]
+      : hexToUnicodeText(key)
+  }
+
+  return text
+}
+
+function decodePdfToken(token, fontMap) {
+  const text = String(token || '')
+  const hexMatch = text.match(/^<([0-9A-Fa-f\s]+)>$/)
+  if (hexMatch) {
+    return decodePdfHexWithMap(hexMatch[1], fontMap)
+  }
+
+  const literalMatch = text.match(/^\(([\s\S]*)\)$/)
+  if (literalMatch) {
+    return unescapePdfString(literalMatch[1])
+  }
+
+  return ''
+}
+
+function extractPdfTextFromContent(contentText, fontMaps) {
+  const fragments = []
+  const tokenReg = /\/([A-Za-z0-9]+)\s+\d+(?:\.\d+)?\s+Tf|\((?:[^()\\]|\\.)*\)|<([0-9A-Fa-f\s]+)>|\[(?:[^\[\]]|\((?:[^()\\]|\\.)*\)|<[^>]+>)*\]\s*TJ|Tj/g
+  let currentFontMap = null
+  let pendingText = ''
+  let match
+
+  while ((match = tokenReg.exec(contentText))) {
+    const token = match[0]
+    const fontMatch = token.match(/^\/([A-Za-z0-9]+)\s+/)
+
+    if (fontMatch) {
+      currentFontMap = fontMaps[fontMatch[1]] || currentFontMap
+      continue
+    }
+
+    if (token === 'Tj') {
+      if (pendingText) {
+        fragments.push(pendingText)
+        pendingText = ''
+      }
+      continue
+    }
+
+    if (/\]\s*TJ$/.test(token)) {
+      const segment = token.replace(/\]\s*TJ$/, '').replace(/^\[/, '')
+      const parts = []
+      const itemReg = /\((?:[^()\\]|\\.)*\)|<([0-9A-Fa-f\s]+)>/g
+      let itemMatch
+
+      while ((itemMatch = itemReg.exec(segment))) {
+        parts.push(decodePdfToken(itemMatch[0], currentFontMap))
+      }
+
+      if (parts.length) {
+        fragments.push(parts.join(''))
+      }
+      continue
+    }
+
+    pendingText = decodePdfToken(token, currentFontMap)
+  }
+
+  return fragments.join('\n')
+}
+
+function extractMappedPdfText(pdfText) {
+  const objects = parsePdfObjects(pdfText)
+  const fontMaps = buildPdfFontMaps(objects)
+  const fragments = []
+
+  Object.keys(objects).forEach(function (objectId) {
+    const objectText = objects[objectId]
+    if (objectText.indexOf('stream') === -1) {
+      return
+    }
+
+    const contentText = getPdfStreamText(objectText)
+    if (contentText && (contentText.indexOf('Tj') > -1 || contentText.indexOf('TJ') > -1)) {
+      fragments.push(extractPdfTextFromContent(contentText, fontMaps))
+    }
+  })
+
+  return normalizePdfText(fragments.join('\n'))
+}
+
+function decodePdfHexString(hexText) {
+  return hexToUnicodeText(hexText)
+}
+
+function normalizePdfText(text) {
+  return repairPdfQuestionText(normalizeText(text)
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n'))
+}
+
+function shouldMergePdfLine(previous, current) {
+  if (!previous || !current) {
+    return false
+  }
+
+  if (/^(一|二|三|四|五|六|七|八|九|十)、/.test(previous) || /题[:：]?$/.test(previous)) {
+    return false
+  }
+
+  if (/^(?:\d+|[A-Ha-h])\s*[.．、]/.test(current) || /^答案[:：]?/.test(current) || /^解析[:：]?/.test(current)) {
+    return false
+  }
+
+  if (/^(?:\d+|[A-Ha-h])\s*[.．、]$/.test(previous) || /^答案[:：]?$/.test(previous) || /^解析[:：]?$/.test(previous)) {
+    return true
+  }
+
+  if (/[,，、（(]$/.test(previous) || /^[,，、）)]/.test(current)) {
+    return true
+  }
+
+  if (!/[。！？!?；;：:]$/.test(previous) && !/^(?:一|二|三|四|五|六|七|八|九|十)、/.test(current)) {
+    return true
+  }
+
+  return false
+}
+
+function repairPdfQuestionText(text) {
+  const sourceLines = normalizeText(text).split('\n')
+  const lines = []
+
+  sourceLines.forEach(function (rawLine) {
+    const line = rawLine.trim()
+    if (!line) {
+      return
+    }
+
+    const previous = lines[lines.length - 1]
+    if (shouldMergePdfLine(previous, line)) {
+      const joiner = /^[,，、）)]/.test(line) || /[(（]$/.test(previous) ? '' : ''
+      lines[lines.length - 1] = previous + joiner + line
+      return
+    }
+
+    lines.push(line)
+  })
+
+  return lines.join('\n')
+    .replace(/(答案[:：]?\s*[A-H正确错误对错])(?=(?:\d+)[\.．、])/g, '$1\n')
+}
+
+function getColumnName(cellRef) {
+  const match = String(cellRef || '').match(/^([A-Z]+)/i)
+  return match ? match[1].toUpperCase() : ''
+}
+
+function columnNameToIndex(columnName) {
+  let index = 0
+  const text = String(columnName || '').toUpperCase()
+
+  for (let i = 0; i < text.length; i += 1) {
+    index = index * 26 + text.charCodeAt(i) - 64
+  }
+
+  return index - 1
+}
+
+function stripXmlTags(text) {
+  return decodeXml(String(text || '').replace(/<[^>]+>/g, ''))
+}
+
+function extractSharedStrings(sharedStringsXml) {
+  const values = []
+  const itemReg = /<si[\s\S]*?<\/si>/g
+  let itemMatch
+
+  while ((itemMatch = itemReg.exec(sharedStringsXml))) {
+    const itemXml = itemMatch[0]
+    const textParts = []
+    const textReg = /<t[^>]*>([\s\S]*?)<\/t>/g
+    let textMatch
+
+    while ((textMatch = textReg.exec(itemXml))) {
+      textParts.push(decodeXml(textMatch[1]))
+    }
+
+    values.push(textParts.length ? textParts.join('') : stripXmlTags(itemXml))
+  }
+
+  return values
+}
+
+function extractCellText(cellXml, sharedStrings) {
+  const typeMatch = cellXml.match(/\st="([^"]+)"/)
+  const cellType = typeMatch ? typeMatch[1] : ''
+  const valueMatch = cellXml.match(/<v[^>]*>([\s\S]*?)<\/v>/)
+
+  if (cellType === 'inlineStr') {
+    const inlineMatch = cellXml.match(/<is[\s\S]*?<\/is>/)
+    return inlineMatch ? stripXmlTags(inlineMatch[0]) : ''
+  }
+
+  if (!valueMatch) {
+    return ''
+  }
+
+  const value = decodeXml(valueMatch[1])
+  if (cellType === 's') {
+    return sharedStrings[Number(value)] || ''
+  }
+
+  return value
+}
+
+function extractXlsxRows(sheetXml, sharedStrings) {
+  const rows = []
+  const rowReg = /<row[\s\S]*?<\/row>/g
+  let rowMatch
+
+  while ((rowMatch = rowReg.exec(sheetXml))) {
+    const rowXml = rowMatch[0]
+    const row = []
+    const cellReg = /<c\b(?:(?!<c\b)[\s\S])*?(?:\/>|<\/c>)/g
+    let cellMatch
+
+    while ((cellMatch = cellReg.exec(rowXml))) {
+      const cellXml = cellMatch[0]
+      const refMatch = cellXml.match(/\br="([^"]+)"/)
+      const columnIndex = refMatch ? columnNameToIndex(getColumnName(refMatch[1])) : row.length
+      row[columnIndex] = normalizeText(extractCellText(cellXml, sharedStrings))
+    }
+
+    if (row.some(function (value) { return value })) {
+      rows.push(row.map(function (value) { return value || '' }))
+    }
+  }
+
+  return rows
+}
+
+function normalizeHeaderName(value) {
+  return String(value || '')
+    .replace(/\s+/g, '')
+    .replace(/[：:]/g, '')
+    .toLowerCase()
+}
+
+function findHeaderIndex(headers, names) {
+  const normalizedNames = names.map(normalizeHeaderName)
+
+  for (let i = 0; i < headers.length; i += 1) {
+    if (normalizedNames.indexOf(normalizeHeaderName(headers[i])) > -1) {
+      return i
+    }
+  }
+
+  return -1
+}
+
+function getRowValue(row, index) {
+  return index > -1 ? normalizeText(row[index]) : ''
+}
+
+function isXlsxQuestionHeader(row) {
+  return findHeaderIndex(row, ['题干', '题目', '问题', 'question', 'stem', 'title']) > -1
+}
+
+function isFixedQuestionTableHeader(row, nextRow) {
+  return row.length >= 11 &&
+    nextRow &&
+    normalizeText(nextRow[0]) &&
+    normalizeText(nextRow[10])
+}
+
+function resolveXlsxTypeLabel(value, hasOptions) {
+  const text = normalizeText(value).toLowerCase()
+
+  if (/多选|multiple/.test(text)) {
+    return '多选题'
+  }
+
+  if (/判断|judge|true|false/.test(text)) {
+    return '判断题'
+  }
+
+  if (/填空|fill|blank/.test(text)) {
+    return '填空题'
+  }
+
+  if (/简答|问答|essay|subjective/.test(text)) {
+    return '简答题'
+  }
+
+  if (/单选|选择|choice|single/.test(text) || hasOptions) {
+    return '选择题'
+  }
+
+  return '简答题'
+}
+
+function rowsToQuestionText(rows, fallbackName) {
+  if (!rows.length) {
+    return ''
+  }
+
+  const forceFixedColumns = rows[0] &&
+    rows[0].length >= 11 &&
+    rows.slice(1).some(function (row) {
+      return normalizeText(row[0]) && normalizeText(row[10])
+    })
+  let headerRowIndex = forceFixedColumns ? 0 : rows.findIndex(isXlsxQuestionHeader)
+  if (headerRowIndex === -1) {
+    headerRowIndex = rows.findIndex(function (row, index) {
+      return isFixedQuestionTableHeader(row, rows[index + 1])
+    })
+  }
+
+  if (headerRowIndex === -1) {
+    return rows.map(function (row) {
+      return row.filter(Boolean).join(' ')
+    }).join('\n')
+  }
+
+  const headers = rows[headerRowIndex]
+  let titleIndex = findHeaderIndex(headers, ['题干', '题目', '问题', 'question', 'stem', 'title'])
+  let typeIndex = findHeaderIndex(headers, ['题型', '类型', 'type'])
+  let answerIndex = findHeaderIndex(headers, ['答案', '正确答案', '参考答案', 'answer', 'correctanswer'])
+  let analysisIndex = findHeaderIndex(headers, ['解析', '分析', 'analysis', 'explanation'])
+  let optionIndexes = 'ABCDEFGH'.split('').map(function (letter) {
+    return findHeaderIndex(headers, [
+      letter,
+      '选项' + letter,
+      '选项 ' + letter,
+      'option' + letter,
+      'option ' + letter
+    ])
+  })
+  const useFixedColumns = forceFixedColumns || isFixedQuestionTableHeader(headers, rows[headerRowIndex + 1])
+
+  if (useFixedColumns) {
+    titleIndex = 0
+    typeIndex = 1
+    optionIndexes = [2, 3, 4, 5, 6, 7, 8, 9]
+    answerIndex = 10
+    analysisIndex = 11
+  }
+  const lines = []
+  let currentTypeLabel = ''
+  let questionNumber = 1
+
+  lines.push('题库：' + (fallbackName || '导入题库'))
+
+  rows.slice(headerRowIndex + 1).forEach(function (row) {
+    const title = getRowValue(row, titleIndex)
+    if (!title) {
+      return
+    }
+
+    const options = optionIndexes.map(function (optionIndex, index) {
+      const value = getRowValue(row, optionIndex)
+      return value ? String.fromCharCode(65 + index) + '. ' + value : ''
+    }).filter(Boolean)
+    const typeLabel = resolveXlsxTypeLabel(getRowValue(row, typeIndex), options.length > 0)
+    const answer = getRowValue(row, answerIndex)
+    const analysis = getRowValue(row, analysisIndex)
+
+    if (typeLabel !== currentTypeLabel) {
+      lines.push('')
+      lines.push(typeLabel)
+      currentTypeLabel = typeLabel
+    }
+
+    lines.push(questionNumber + '. ' + title)
+    questionNumber += 1
+    options.forEach(function (option) {
+      lines.push(option)
+    })
+
+    if (answer) {
+      lines.push('答案：' + answer)
+    }
+
+    if (analysis) {
+      lines.push('解析：' + analysis)
+    }
+  })
+
+  return normalizeText(lines.join('\n'))
+}
+
+function extractSheetPathByRelId(relId, relsXml) {
+  const relReg = /<Relationship\b[^>]*>/g
+  let relMatch
+
+  while ((relMatch = relReg.exec(String(relsXml || '')))) {
+    const relXml = relMatch[0]
+    if (relXml.indexOf('Id="' + relId + '"') === -1) {
+      continue
+    }
+
+    const targetMatch = relXml.match(/\bTarget="([^"]+)"/)
+    if (targetMatch) {
+      return targetMatch[1].indexOf('worksheets/') === 0
+        ? '/xl/' + targetMatch[1]
+        : '/xl/worksheets/' + targetMatch[1].replace(/^.*\//, '')
+    }
+  }
+
+  return '/xl/worksheets/sheet1.xml'
+}
+
+function extractSheetPaths(workbookXml, relsXml) {
+  const paths = []
+  const sheetReg = /<sheet\b[^>]*\br:id="([^"]+)"[^>]*>/g
+  let sheetMatch
+
+  while ((sheetMatch = sheetReg.exec(String(workbookXml || '')))) {
+    const sheetXml = sheetMatch[0]
+    if (/\bstate="hidden"/.test(sheetXml) || /\bstate="veryHidden"/.test(sheetXml)) {
+      continue
+    }
+
+    paths.push(extractSheetPathByRelId(sheetMatch[1], relsXml))
+  }
+
+  return paths.length ? paths : ['/xl/worksheets/sheet1.xml']
+}
+
+function extractXlsxText(targetPath, fallbackName) {
+  return readFile(targetPath + '/xl/sharedStrings.xml', 'utf8').catch(function () {
+    return ''
+  }).then(function (sharedStringsXml) {
+    const sharedStrings = extractSharedStrings(sharedStringsXml)
+
+    return Promise.all([
+      readFile(targetPath + '/xl/workbook.xml', 'utf8').catch(function () { return '' }),
+      readFile(targetPath + '/xl/_rels/workbook.xml.rels', 'utf8').catch(function () { return '' })
+    ]).then(function (files) {
+      const sheetPaths = extractSheetPaths(files[0], files[1])
+      return Promise.all(sheetPaths.map(function (sheetPath) {
+        return readFile(targetPath + sheetPath, 'utf8').then(function (sheetXml) {
+          return rowsToQuestionText(extractXlsxRows(sheetXml, sharedStrings), fallbackName)
+        }).catch(function () {
+          return ''
+        })
+      })).then(function (texts) {
+        return normalizeText(texts.filter(Boolean).join('\n\n'))
+      })
+    })
+  })
 }
 
 function unescapePdfString(value) {
@@ -361,9 +933,23 @@ function readTextFromFile(file) {
     }).then(extractDocxText)
   }
 
+  if (ext === 'xlsx') {
+    const targetPath = wx.env.USER_DATA_PATH + '/xlsx-import-' + Date.now()
+    return unzipFile(file.path, targetPath).then(function () {
+      return extractXlsxText(targetPath, stripExt(file.name || file.path))
+    })
+  }
+
   if (ext === 'pdf') {
     return readFile(file.path).then(function (buffer) {
-      return extractPdfText(arrayBufferToLatin1(buffer))
+      const pdfText = arrayBufferToLatin1(buffer)
+      const text = extractMappedPdfText(pdfText) || extractPdfText(pdfText)
+
+      if (!text) {
+        throw new Error('未能从 PDF 中读取到文字，请确认不是扫描图片 PDF。')
+      }
+
+      return text
     })
   }
 

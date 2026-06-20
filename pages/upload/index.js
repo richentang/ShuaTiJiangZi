@@ -103,7 +103,7 @@ Page({
     wx.chooseMessageFile({
       count: 1,
       type: 'file',
-      extension: ['docx', 'txt', 'md', 'pdf'],
+      extension: ['docx', 'txt', 'md', 'pdf', 'xlsx'],
       success: function (res) {
         const file = res.tempFiles[0]
         importService.readTextFromFile(file).then(function (text) {
@@ -156,7 +156,7 @@ Page({
 
   downloadExcelTemplate() {
     wx.showToast({
-      title: '当前版本先支持 Word、TXT、PDF 文本导入',
+      title: '已支持 Excel .xlsx 导入',
       icon: 'none'
     })
   },

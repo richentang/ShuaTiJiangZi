@@ -503,17 +503,33 @@ function prepareQuestionTitle(section, rawTitle) {
   }
 }
 
+function splitTitleAnswerStart(title) {
+  const match = trim(title).match(/^([\s\S]*?)(?:答案|答)\s*[:：]\s*([\s\S]*)$/)
+  if (!match) {
+    return {
+      title: trim(title),
+      answer: null
+    }
+  }
+
+  return {
+    title: trim(match[1]),
+    answer: trim(match[2])
+  }
+}
+
 function createQuestionBlock(section, rawTitle) {
   const prepared = prepareQuestionTitle(section, rawTitle)
+  const answerStart = splitTitleAnswerStart(prepared.title)
 
   return {
     section: section,
-    titleLines: prepared.title ? [prepared.title] : [],
+    titleLines: answerStart.title ? [answerStart.title] : [],
     options: [],
-    answerLines: [],
+    answerLines: answerStart.answer ? [answerStart.answer] : [],
     analysisLines: [],
     inlineAnswers: prepared.inlineAnswers,
-    capture: ''
+    capture: answerStart.answer !== null ? 'answer' : ''
   }
 }
 
@@ -889,8 +905,216 @@ function fallbackParseLooseQuestions(text) {
   return questions
 }
 
+function normalizeTemplateSectionName(line) {
+  return trim(line)
+    .replace(/^[一二三四五六七八九十0-9]+[.、]\s*/, '')
+    .replace(/[（(][^()（）]*[）)]/g, '')
+    .replace(/\s+/g, '')
+}
+
+function resolveTemplateSection(line) {
+  const text = normalizeTemplateSectionName(line)
+
+  if (!text) {
+    return null
+  }
+
+  if (text === '选择题' || text === '单选题' || text === '多选题') {
+    return { kind: 'choice', label: '选择题' }
+  }
+
+  if (text === '判断题') {
+    return { kind: 'judge', label: '判断题' }
+  }
+
+  if (text === '填空题' || text === '完型' || text === '十五选十') {
+    return { kind: 'fill', label: text === '完型' ? '完型' : (text === '十五选十' ? '十五选十' : '填空题') }
+  }
+
+  if (text === '名词解释') {
+    return { kind: 'term', label: '名词解释' }
+  }
+
+  if (text === '简答题' || text === '论述题' || text === '简答题/论述题') {
+    return { kind: 'essay', label: '简答题' }
+  }
+
+  if (text === '阅读题') {
+    return { kind: 'reading', label: '阅读题' }
+  }
+
+  return null
+}
+
+function isTemplateNoteLine(line) {
+  const text = trim(line)
+  return /^ps[：:]/i.test(text) || /^说明[：:]/.test(text)
+}
+
+function isReadingMarkerLine(line) {
+  return /^阅读[（(][^()（）]+[）)]$/.test(trim(line))
+}
+
+function appendToLastOption(block, line) {
+  if (!block || !block.options.length) {
+    return false
+  }
+
+  const text = trim(line)
+  if (!text) {
+    return false
+  }
+
+  block.options[block.options.length - 1] += text
+  return true
+}
+
+function buildQuestionFromTemplateBlock(block, index) {
+  const question = buildQuestionFromBlock(block, index)
+  return Object.assign({}, question, {
+    materialTitle: trim(block.materialTitle),
+    materialContent: trim(block.materialContent)
+  })
+}
+
+function parseTemplateQuestionText(text, options) {
+  const config = options || {}
+  const lines = normalizeLineBreaks(text).split('\n').map(normalizeDocumentLine)
+  const questions = []
+  let currentSection = null
+  let currentQuestion = null
+  let readingMaterialLines = []
+  let bankName = config.bankName || '导入题库'
+
+  function pushCurrentQuestion() {
+    if (!currentQuestion) {
+      return
+    }
+
+    const question = buildQuestionFromTemplateBlock(currentQuestion, questions.length)
+    if (isValidQuestion(question)) {
+      questions.push(question)
+    }
+    currentQuestion = null
+  }
+
+  lines.forEach(function (line, lineIndex) {
+    if (!line) {
+      return
+    }
+
+    const section = resolveTemplateSection(line)
+    if (section) {
+      pushCurrentQuestion()
+      currentSection = section
+      readingMaterialLines = []
+      if (!questions.length && (!config.bankName || config.bankName === '导入题库') && lineIndex === 0) {
+        bankName = line
+      }
+      return
+    }
+
+    if (!currentSection) {
+      if (!questions.length && !isQuestionLine(line) && !isTemplateNoteLine(line)) {
+        bankName = line
+      }
+      return
+    }
+
+    if (isTemplateNoteLine(line)) {
+      pushCurrentQuestion()
+      return
+    }
+
+    if (currentSection.kind === 'reading' && isReadingMarkerLine(line)) {
+      pushCurrentQuestion()
+      readingMaterialLines = []
+      return
+    }
+
+    if (isQuestionLine(line)) {
+      pushCurrentQuestion()
+      currentQuestion = createQuestionBlock(currentSection, line)
+      if (currentSection.kind === 'reading') {
+        currentQuestion.materialTitle = readingMaterialLines[0] || ''
+        currentQuestion.materialContent = readingMaterialLines.join('\n')
+      }
+      return
+    }
+
+    if (!currentQuestion) {
+      if (currentSection.kind === 'reading') {
+        readingMaterialLines.push(line)
+        return
+      }
+
+      if (currentSection.kind === 'term' || currentSection.kind === 'essay') {
+        currentQuestion = createQuestionBlock(currentSection, line)
+      }
+      return
+    }
+
+    const optionInfo = parseOptionWithAnswer(line)
+    if (optionInfo) {
+      currentQuestion.options.push(optionInfo.option)
+      currentQuestion.capture = ''
+      if (optionInfo.answer) {
+        currentQuestion.answerLines = [optionInfo.answer]
+        currentQuestion.capture = 'answer'
+      }
+      return
+    }
+
+    const answer = parseMetaLine(line, ANSWER_KEYS)
+    if (answer !== null) {
+      currentQuestion.answerLines = answer ? [answer] : []
+      currentQuestion.capture = 'answer'
+      return
+    }
+
+    const analysis = parseMetaLine(line, ANALYSIS_KEYS)
+    if (analysis !== null) {
+      currentQuestion.analysisLines = analysis ? [analysis] : []
+      currentQuestion.capture = 'analysis'
+      return
+    }
+
+    if (currentQuestion.capture === 'answer') {
+      currentQuestion.answerLines.push(line)
+      return
+    }
+
+    if (currentQuestion.capture === 'analysis') {
+      currentQuestion.analysisLines.push(line)
+      return
+    }
+
+    if (currentSection.kind === 'choice' && appendToLastOption(currentQuestion, line)) {
+      return
+    }
+
+    currentQuestion.titleLines.push(line)
+  })
+
+  pushCurrentQuestion()
+
+  return {
+    bank: normalizeBank({
+      name: bankName,
+      description: ''
+    }),
+    questions: questions
+  }
+}
+
 function parseQuestionText(text, options) {
   const config = options || {}
+  const templateResult = parseTemplateQuestionText(text, config)
+
+  if (templateResult.questions.length) {
+    templateResult.bank.questionCount = templateResult.questions.length
+    return templateResult
+  }
   const fallbackBankName = config.bankName || '导入题库'
   const lines = tokenizeLines(text)
   const questions = []
@@ -937,6 +1161,20 @@ function parseQuestionText(text, options) {
     }
 
     if (!currentSection) {
+      return
+    }
+
+    if (
+      currentQuestion &&
+      currentQuestion.capture &&
+      (currentSection.kind === 'essay' || currentSection.kind === 'term' || currentSection.kind === 'reading') &&
+      isQuestionLine(line)
+    ) {
+      if (currentQuestion.capture === 'answer') {
+        currentQuestion.answerLines.push(line)
+      } else if (currentQuestion.capture === 'analysis') {
+        currentQuestion.analysisLines.push(line)
+      }
       return
     }
 

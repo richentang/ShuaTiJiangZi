@@ -18,7 +18,7 @@
         <view class="doc-icon excel">X</view>
         <view class="doc-icon text">T</view>
       </view>
-      <view class="hero-desc">每次导入一个新文件，都会先生成一个新的题库草稿，题库名默认就是文件名。</view>
+      <view class="hero-desc">支持 Word、Excel、TXT、PDF 文件导入，每次都会先生成一个新的题库草稿。</view>
       <view class="ai-row" catchtap="onToggleAi">
         <view class="spark">AI</view>
         <text>模板导入优先</text>
@@ -68,7 +68,7 @@
         class="import-textarea"
         value="{{importText}}"
         maxlength="-1"
-        placeholder="支持粘贴按 Word 模板整理的内容。生成草稿后可继续增删改查题目。"
+        placeholder="支持粘贴按 Word 或 Excel 模板整理的内容。生成草稿后可继续增删改查题目。"
         bindinput="onTextInput"
       />
       <button class="parse-btn" bindtap="createDraftFromText">生成题库草稿</button>
