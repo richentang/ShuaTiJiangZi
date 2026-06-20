@@ -6,6 +6,7 @@
     "pages/import-draft/index",
     "pages/favorites/index",
     "pages/quiz/index",
+    "pages/quiz-result/index",
     "pages/recite/index",
     "pages/review/index",
     "pages/profile/index"

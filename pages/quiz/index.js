@@ -43,11 +43,6 @@ function normalizeJudgeAnswer(value) {
   return ''
 }
 
-function isQuestionChoiceLike(question) {
-  return question.type === questionUtil.QUESTION_TYPES.SINGLE ||
-    question.type === questionUtil.QUESTION_TYPES.MULTIPLE
-}
-
 function getQuestionType(question) {
   return question && question.type
 }
@@ -74,8 +69,8 @@ function extractInlineChoiceAnswer(text) {
   const source = trim(text)
   let answer = ''
   let title = source
-
   const bracketMatch = source.match(/[（(]\s*([A-H]{1,8})\s*[)）]/i)
+
   if (bracketMatch) {
     answer = bracketMatch[1].toUpperCase()
     title = trim(title.replace(bracketMatch[0], ''))
@@ -224,6 +219,14 @@ function hasAnswered(question, data) {
   return !!trim(payload)
 }
 
+function formatDuration(seconds) {
+  const safeSeconds = Math.max(0, Number(seconds) || 0)
+  const minutes = Math.floor(safeSeconds / 60)
+  const remainSeconds = safeSeconds % 60
+
+  return String(minutes).padStart(2, '0') + ':' + String(remainSeconds).padStart(2, '0')
+}
+
 function withOptionState(question, pageData) {
   if (!question || !Array.isArray(question.optionList) || !question.optionList.length) {
     return question
@@ -280,6 +283,7 @@ Page({
   onLoad(options) {
     storage.initStorage()
     this.questionStateMap = {}
+    this.quizStartedAt = Date.now()
     this.initQuiz(options || {})
   },
 
@@ -313,6 +317,7 @@ Page({
 
     const quizQuestions = questions.map(normalizeQuestionForQuiz)
     this.questionStateMap = {}
+    this.quizStartedAt = Date.now()
 
     quizQuestions.forEach(function (question) {
       this.questionStateMap[question.id] = getInitialAnswerState()
@@ -540,6 +545,76 @@ Page({
     this.switchQuestion(index)
   },
 
+  buildQuizSummary() {
+    const questionList = this.data.questions || []
+    const states = questionList.map(function (question, index) {
+      return {
+        index: index,
+        state: this.getQuestionState(question)
+      }
+    }, this)
+    const answeredItems = states.filter(function (item) {
+      return item.state.submitted && item.state.result && item.state.result.canJudge
+    })
+    const correctItems = answeredItems.filter(function (item) {
+      return item.state.result.isCorrect
+    })
+    const wrongItems = answeredItems.filter(function (item) {
+      return !item.state.result.isCorrect
+    })
+    const unansweredItems = states.filter(function (item) {
+      return !item.state.submitted
+    })
+    const durationSeconds = Math.max(1, Math.round((Date.now() - this.quizStartedAt) / 1000))
+    const answeredCount = answeredItems.length
+    const correctCount = correctItems.length
+
+    return {
+      id: storage.createId('quiz_summary'),
+      mode: this.data.mode,
+      bankId: this.data.bankId,
+      bankName: this.data.bank ? this.data.bank.name : '',
+      total: questionList.length,
+      answeredCount: answeredCount,
+      correctCount: correctCount,
+      wrongCount: wrongItems.length,
+      unansweredCount: unansweredItems.length,
+      accuracy: answeredCount ? Math.round((correctCount / answeredCount) * 100) : 0,
+      durationSeconds: durationSeconds,
+      durationText: formatDuration(durationSeconds),
+      wrongQuestionNumbers: wrongItems.map(function (item) {
+        return item.index + 1
+      }),
+      createdAt: Date.now()
+    }
+  },
+
+  submitCurrentSession() {
+    const summary = this.buildQuizSummary()
+
+    storage.set('LATEST_QUIZ_SUMMARY', summary)
+    wx.navigateTo({
+      url: '/pages/quiz-result/index'
+    })
+  },
+
+  confirmSubmitCurrent() {
+    wx.showModal({
+      title: '提交本次练习',
+      content: '提交后会结束本次作答，未提交的题目将按未答处理。',
+      confirmText: '确认提交',
+      cancelText: '继续作答',
+      success: function (res) {
+        if (!res.confirm) {
+          return
+        }
+
+        this.closeQuestionSheet()
+        this.submitCurrentSession()
+      }.bind(this)
+    })
+  },
+
   prevQuestion() {
     if (this.data.currentIndex <= 0) {
       wx.showToast({
@@ -556,7 +631,7 @@ Page({
     const nextIndex = this.data.currentIndex + 1
 
     if (nextIndex >= this.data.questions.length) {
-      this.finishQuiz()
+      this.submitCurrentSession()
       return
     }
 
@@ -619,34 +694,7 @@ Page({
   },
 
   finishQuiz() {
-    const total = this.data.questions.length
-    const correctCount = this.data.correctCount
-
-    wx.showModal({
-      title: '练习完成',
-      content: '共 ' + total + ' 题，答对 ' + correctCount + ' 题，错题已自动加入复习。',
-      confirmText: '返回题库',
-      cancelText: '再练一次',
-      success: function (res) {
-        if (res.confirm) {
-          wx.switchTab({
-            url: '/pages/bank/index'
-          })
-          return
-        }
-
-        let url = '/pages/quiz/index?bankId=' + this.data.bankId
-        if (this.data.mode === 'wrong') {
-          url = '/pages/quiz/index?mode=wrong'
-        } else if (this.data.mode === 'favorite') {
-          url = '/pages/quiz/index?mode=favorite'
-        }
-
-        wx.redirectTo({
-          url: url
-        })
-      }.bind(this)
-    })
+    this.submitCurrentSession()
   },
 
   goUpload() {

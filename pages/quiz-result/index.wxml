@@ -1,0 +1,60 @@
+<view class="app-page quiz-result-page">
+  <view wx:if="{{!summary}}" class="app-card result-empty">
+    <view class="result-empty-title">暂无练习总结</view>
+    <button class="primary-btn result-empty-btn" bindtap="backToBank">返回题库</button>
+  </view>
+
+  <block wx:else>
+    <view class="result-hero">
+      <view class="result-bank">{{summary.bankName}}</view>
+      <view class="result-title">本次练习完成</view>
+      <view class="result-subtitle">
+        这次一共作答 {{summary.answeredCount}} / {{summary.total}} 道题，用时 {{summary.durationText}}，正确率 {{summary.accuracy}}%。
+      </view>
+    </view>
+
+    <view wx:if="{{summary.unansweredCount > 0}}" class="result-tip">
+      本次有 {{summary.unansweredCount}} 道题未答，未答题不计入正确率。
+    </view>
+
+    <view class="app-card result-panel">
+      <view class="result-grid">
+        <view class="result-stat-card">
+          <view class="result-stat-num success">{{summary.correctCount}}</view>
+          <view class="result-stat-label">答对</view>
+        </view>
+        <view class="result-stat-card warm">
+          <view class="result-stat-num danger">{{summary.wrongCount}}</view>
+          <view class="result-stat-label">答错</view>
+        </view>
+        <view class="result-stat-card">
+          <view class="result-stat-num">{{summary.durationText}}</view>
+          <view class="result-stat-label">答题时长</view>
+        </view>
+        <view class="result-stat-card">
+          <view class="result-stat-num">{{summary.accuracy}}%</view>
+          <view class="result-stat-label">正确率</view>
+        </view>
+        <view class="result-stat-card result-stat-card-wide pending">
+          <view class="result-stat-num warning">{{summary.unansweredCount}}</view>
+          <view class="result-stat-label">未答</view>
+        </view>
+      </view>
+
+      <view wx:if="{{summary.wrongQuestionNumbers.length}}" class="wrong-section">
+        <view class="wrong-title">答错题号</view>
+        <view class="wrong-tags">
+          <view wx:for="{{summary.wrongQuestionNumbers}}" wx:key="*this" class="wrong-tag">
+            第 {{item}} 题
+          </view>
+        </view>
+      </view>
+
+      <view class="result-actions">
+        <button wx:if="{{summary.wrongCount > 0}}" class="ghost-btn result-action-btn" bindtap="reviewWrongQuestions">回看错题</button>
+        <button class="ghost-btn result-action-btn" bindtap="restartQuiz">重新练习</button>
+        <button class="primary-btn result-action-btn result-action-main" bindtap="backToBank">返回题库</button>
+      </view>
+    </view>
+  </block>
+</view>

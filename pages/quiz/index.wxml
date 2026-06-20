@@ -121,7 +121,7 @@
     <view class="sheet-panel">
       <view class="sheet-head">
         <view class="sheet-title">答题卡</view>
-        <view class="sheet-desc">蓝色当前题，浅蓝已作答，绿色正确，红色错误</view>
+        <view class="sheet-desc">蓝色为当前题，浅蓝为已作答，绿色为正确，红色为错误</view>
       </view>
       <view class="sheet-grid">
         <view
@@ -136,7 +136,10 @@
           <van-icon wx:if="{{item.favorite}}" name="star" size="20rpx" color="#F59E0B" />
         </view>
       </view>
-      <button class="primary-btn sheet-close-btn" bindtap="closeQuestionSheet">收起答题卡</button>
+      <view class="sheet-actions">
+        <button class="primary-btn sheet-submit-btn" bindtap="confirmSubmitCurrent">提交本次</button>
+        <button class="ghost-btn sheet-close-btn" bindtap="closeQuestionSheet">收起答题卡</button>
+      </view>
     </view>
   </van-popup>
 </view>

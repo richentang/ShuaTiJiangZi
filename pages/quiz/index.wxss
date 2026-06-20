@@ -332,8 +332,21 @@
   color: #B91C1C;
 }
 
-.sheet-close-btn {
+.sheet-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20rpx;
   margin-top: 30rpx;
+}
+
+.sheet-submit-btn,
+.sheet-close-btn {
+  min-height: 92rpx;
+}
+
+.sheet-close-btn {
+  color: #2563EB;
+  background: #F1F6FF;
 }
 
 .empty-quiz {
