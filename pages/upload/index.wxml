@@ -18,7 +18,7 @@
         <view class="doc-icon excel">X</view>
         <view class="doc-icon text">T</view>
       </view>
-      <view class="hero-desc">导入后会生成题库草稿，你可以在草稿页继续修改后再确认入库</view>
+      <view class="hero-desc">每次导入一个新文件，都会先生成一个新的题库草稿，题库名默认就是文件名。</view>
       <view class="ai-row" catchtap="onToggleAi">
         <view class="spark">AI</view>
         <text>模板导入优先</text>
@@ -51,11 +51,9 @@
 
     <view class="target-card">
       <view class="target-info">
-        <view class="target-label">目标题库</view>
-        <view class="target-name">{{selectedBankName || suggestedBankName || '未选择题库，将在草稿确认时自动创建'}}</view>
+        <view class="target-label">新题库名称</view>
+        <view class="target-name">{{suggestedBankName || '导入后将自动用文件名创建新题库'}}</view>
       </view>
-      <button class="target-select" bindtap="openBankPicker">选择</button>
-      <view class="target-spacer"></view>
     </view>
 
     <view class="manual-card">
@@ -76,13 +74,4 @@
       <button class="parse-btn" bindtap="createDraftFromText">生成题库草稿</button>
     </view>
   </view>
-
-  <van-action-sheet
-    show="{{showBankPicker}}"
-    actions="{{bankOptions}}"
-    cancel-text="取消"
-    close-on-click-action
-    bind:close="closeBankPicker"
-    bind:select="onSelectBank"
-  />
 </view>

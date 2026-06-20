@@ -4,7 +4,7 @@ const importService = require('../../services/importService')
 
 const SAMPLE_TEXT = [
   '选择题',
-  '1. JavaScript 中声明常量使用哪个关键字？C',
+  '1. JavaScript 中声明常量使用哪个关键字？',
   'A. var',
   'B. let',
   'C. const',
@@ -18,9 +18,6 @@ const SAMPLE_TEXT = [
   '1. typeof null 的结果是（object）',
   '2. 小程序同步写入本地缓存的 API 是（wx.setStorageSync）',
   '',
-  '名词解释',
-  '1. 闭包：函数可以访问并记住其词法作用域中的外部变量。',
-  '',
   '简答题',
   '1. 简述微信小程序页面由哪些文件组成。',
   '答案：一个页面通常由 WXML、WXSS、JS、JSON 四类文件组成，分别负责结构、样式、逻辑和页面配置。'
@@ -31,16 +28,13 @@ function stripExt(fileName) {
 }
 
 function buildDraftPayload(page, parsed) {
-  const targetBankId = page.data.selectedBankId || ''
-  const targetBank = targetBankId ? storage.getBankById(targetBankId) : null
-
   return {
     id: storage.createId('draft'),
     sourceText: page.data.importText,
-    targetBankId: targetBankId,
-    targetBankName: targetBank ? targetBank.name : '',
+    targetBankId: '',
+    targetBankName: '',
     bank: Object.assign({}, parsed.bank, {
-      name: targetBank ? targetBank.name : parsed.bank.name
+      name: page.data.suggestedBankName || parsed.bank.name
     }),
     questions: parsed.questions.map(function (question, index) {
       return Object.assign({}, question, {
@@ -54,75 +48,13 @@ function buildDraftPayload(page, parsed) {
 
 Page({
   data: {
-    banks: [],
-    bankOptions: [],
-    selectedBankId: '',
-    selectedBankName: '',
     suggestedBankName: '',
-    showBankPicker: false,
     importText: '',
     importing: false
   },
 
   onShow() {
     storage.initStorage()
-    this.loadBanks()
-  },
-
-  loadBanks() {
-    const banks = storage.getBanks()
-    const settings = storage.getSettings()
-    const selectedBankId = settings.uploadBankId || this.data.selectedBankId || ''
-    const selectedBank = banks.find(function (bank) {
-      return bank.id === selectedBankId
-    })
-
-    this.setData({
-      banks: banks,
-      bankOptions: banks.map(function (bank) {
-        return {
-          name: bank.name + '（' + (bank.questionCount || 0) + '题）',
-          value: bank.id
-        }
-      }),
-      selectedBankId: selectedBank ? selectedBank.id : '',
-      selectedBankName: selectedBank ? selectedBank.name : ''
-    })
-  },
-
-  openBankPicker() {
-    if (!this.data.banks.length) {
-      wx.showToast({
-        title: '还没有题库，草稿确认时会自动创建',
-        icon: 'none'
-      })
-      return
-    }
-
-    this.setData({
-      showBankPicker: true
-    })
-  },
-
-  closeBankPicker() {
-    this.setData({
-      showBankPicker: false
-    })
-  },
-
-  onSelectBank(event) {
-    const bankId = event.detail.value
-    const bank = storage.getBankById(bankId)
-
-    storage.saveSettings({
-      uploadBankId: bankId
-    })
-
-    this.setData({
-      selectedBankId: bankId,
-      selectedBankName: bank ? bank.name : '',
-      showBankPicker: false
-    })
   },
 
   goBack() {
@@ -209,7 +141,7 @@ Page({
 
   onToggleAi() {
     wx.showToast({
-      title: '当前先使用本地模板导入',
+      title: '当前先使用模板导入',
       icon: 'none'
     })
   },
@@ -217,7 +149,7 @@ Page({
   downloadWordTemplate() {
     this.fillSample()
     wx.showToast({
-      title: '已填入模板示例',
+      title: '已填入 Word 示例',
       icon: 'none'
     })
   },
@@ -232,7 +164,7 @@ Page({
   downloadTxtTemplate() {
     this.fillSample()
     wx.showToast({
-      title: '已填入文本模板示例',
+      title: '已填入 TXT 示例',
       icon: 'none'
     })
   },
@@ -253,14 +185,14 @@ Page({
     }
 
     const parsed = questionUtil.parseQuestionText(text, {
-      bankName: this.data.selectedBankName || this.data.suggestedBankName || '导入题库'
+      bankName: this.data.suggestedBankName || '导入题库'
     })
     const questions = parsed.questions
 
     if (!questions.length) {
       wx.showModal({
         title: '暂时没识别出标准题目',
-        content: '这份文档暂时没法直接生成题库草稿。你可以先检查是否有题型标题、题号、答案，或者把一小段题目发我，我继续把解析规则补上。',
+        content: '这份文档暂时没法直接生成题库草稿。你可以先检查是否有题型标题、题号、答案，或者把一小段题目发我，我继续把解析规则补齐。',
         showCancel: false
       })
       return

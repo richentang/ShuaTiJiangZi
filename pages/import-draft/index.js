@@ -665,29 +665,17 @@ Page({
     }
 
     const bankName = String(this.data.bankName || '').trim() || '导入题库'
-    let bankId = this.data.targetBankId
-    let bank = bankId ? storage.getBankById(bankId) : null
-
-    if (!bank) {
-      bank = storage.upsertBank({
-        name: bankName,
-        description: this.data.bankDescription,
-        questionCount: 0
-      })
-      bankId = bank.id
-    } else {
-      bank = storage.upsertBank(Object.assign({}, bank, {
-        name: bankName,
-        description: this.data.bankDescription
-      }))
-    }
-
-    const existedQuestions = storage.getQuestionsByBankId(bankId)
+    const bank = storage.upsertBank({
+      name: bankName,
+      description: this.data.bankDescription,
+      questionCount: 0
+    })
+    const bankId = bank.id
     const questionsToSave = this.data.questions.map(function (question, index) {
-      return questionUtil.normalizeQuestion(buildQuestionFromEditor(createEditorFromQuestion(question)), bankId, existedQuestions.length + index)
+      return questionUtil.normalizeQuestion(buildQuestionFromEditor(createEditorFromQuestion(question)), bankId, index)
     })
 
-    storage.saveQuestionsForBank(bankId, existedQuestions.concat(questionsToSave))
+    storage.saveQuestionsForBank(bankId, questionsToSave)
     storage.saveSettings({
       uploadBankId: bankId
     })
