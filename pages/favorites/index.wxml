@@ -38,13 +38,17 @@
       <view wx:for="{{favoriteItems}}" wx:key="id" class="review-card">
         <view class="review-card-top">
           <view class="review-pill">{{item.typeText}}</view>
-          <view class="review-time">{{item.updatedText}}</view>
+          <view class="review-meta">
+            <view class="review-bank top">{{item.bankName}}</view>
+            <view class="review-time">{{item.updatedText}}</view>
+          </view>
         </view>
         <view class="review-title">{{index + 1}}. {{item.title}}</view>
-        <view class="review-bank">{{item.bankName}}</view>
         <view class="answer-panel single">
-          <view class="answer-label">参考答案</view>
-          <view class="answer-text">{{item.answer}}</view>
+          <view class="answer-block">
+            <view class="answer-label">参考答案</view>
+            <view class="answer-text">{{item.answer}}</view>
+          </view>
         </view>
         <view wx:if="{{item.analysis}}" class="analysis-text">解析：{{item.analysis}}</view>
         <view class="review-card-actions">
