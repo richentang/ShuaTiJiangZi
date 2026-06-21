@@ -30,10 +30,7 @@ Page({
   onShow() {
     storage.initStorage()
     if (storage.isLoggedIn()) {
-      Promise.allSettled([
-        personalDataService.getFavorites(),
-        bankCloudService.getQuestionByIds(storage.getFavoriteQuestions())
-      ]).finally(function () {
+      this.loadRemoteFavoriteQuestions().finally(function () {
         this.loadFavorites()
       }.bind(this))
       return
@@ -44,10 +41,7 @@ Page({
 
   onPullDownRefresh() {
     if (storage.isLoggedIn()) {
-      Promise.allSettled([
-        personalDataService.getFavorites(),
-        bankCloudService.getQuestionByIds(storage.getFavoriteQuestions())
-      ]).finally(function () {
+      this.loadRemoteFavoriteQuestions().finally(function () {
         this.loadFavorites()
         wx.stopPullDownRefresh()
       }.bind(this))
@@ -56,6 +50,15 @@ Page({
 
     this.loadFavorites()
     wx.stopPullDownRefresh()
+  },
+
+  loadRemoteFavoriteQuestions() {
+    const favoriteIds = storage.getFavoriteQuestions()
+    if (!favoriteIds.length) {
+      return Promise.resolve(null)
+    }
+
+    return bankCloudService.getQuestionByIds(favoriteIds)
   },
 
   loadFavorites() {

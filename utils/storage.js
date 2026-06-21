@@ -162,7 +162,7 @@ function saveQuestions(questions) {
 
 function getQuestionById(questionId) {
   return getQuestions().find(function (question) {
-    return question.id === questionId
+    return String(question.id) === String(questionId)
   }) || null
 }
 
@@ -203,7 +203,7 @@ function upsertQuestion(question) {
     tags: question.tags || []
   })
   const index = questions.findIndex(function (item) {
-    return item.id === nextQuestion.id
+    return String(item.id) === String(nextQuestion.id)
   })
 
   if (index > -1) {
@@ -255,7 +255,7 @@ function addStudyRecord(record) {
   const personalDataService = getPersonalDataService()
   if (personalDataService && isLoggedIn()) {
     personalDataService.saveStudyRecord(nextRecord).catch(function (error) {
-      console.warn('同步学习记录失败', error)
+      console.warn('Failed to sync study record', error)
     })
   }
 
@@ -272,9 +272,10 @@ function saveWrongQuestions(items) {
 
 function addWrongQuestion(payload) {
   const items = getWrongQuestions().filter(function (item) {
-    return item.questionId !== payload.questionId
+    return String(item.questionId) !== String(payload.questionId)
   })
   items.unshift(Object.assign({}, payload, {
+    questionId: String(payload.questionId),
     updatedAt: now()
   }))
   saveWrongQuestions(items)
@@ -282,61 +283,71 @@ function addWrongQuestion(payload) {
   const personalDataService = getPersonalDataService()
   if (personalDataService && isLoggedIn()) {
     personalDataService.syncWrongQuestion('upsert', items[0]).catch(function (error) {
-      console.warn('同步错题失败', error)
+      console.warn('Failed to sync wrong question', error)
     })
   }
 }
 
 function removeWrongQuestion(questionId) {
+  const normalizedQuestionId = String(questionId || '')
   const currentItem = getWrongQuestions().find(function (item) {
-    return item.questionId === questionId
+    return String(item.questionId) === normalizedQuestionId
   }) || null
 
   saveWrongQuestions(getWrongQuestions().filter(function (item) {
-    return item.questionId !== questionId
+    return String(item.questionId) !== normalizedQuestionId
   }))
 
   const personalDataService = getPersonalDataService()
   if (personalDataService && isLoggedIn() && currentItem) {
     personalDataService.syncWrongQuestion('remove', currentItem).catch(function (error) {
-      console.warn('移除云端错题失败', error)
+      console.warn('Failed to sync wrong-question removal', error)
     })
   }
 }
 
 function getFavoriteQuestions() {
-  return get(STORAGE_KEYS.FAVORITE_QUESTIONS, [])
+  return get(STORAGE_KEYS.FAVORITE_QUESTIONS, []).map(function (item) {
+    return String(item)
+  }).filter(Boolean)
 }
 
 function saveFavoriteQuestions(questionIds) {
-  return set(STORAGE_KEYS.FAVORITE_QUESTIONS, questionIds || [])
+  return set(STORAGE_KEYS.FAVORITE_QUESTIONS, (questionIds || []).map(function (item) {
+    return String(item)
+  }).filter(Boolean))
 }
 
 function isFavorite(questionId) {
-  return getFavoriteQuestions().indexOf(questionId) > -1
+  return getFavoriteQuestions().indexOf(String(questionId || '')) > -1
 }
 
 function toggleFavorite(questionId) {
+  const normalizedQuestionId = String(questionId || '')
+  if (!normalizedQuestionId) {
+    return false
+  }
+
   const favorites = getFavoriteQuestions()
-  const index = favorites.indexOf(questionId)
+  const index = favorites.indexOf(normalizedQuestionId)
   const personalDataService = getPersonalDataService()
 
   if (index > -1) {
     favorites.splice(index, 1)
     saveFavoriteQuestions(favorites)
     if (personalDataService && isLoggedIn()) {
-      personalDataService.toggleFavorite(questionId).catch(function (error) {
-        console.warn('取消收藏云同步失败', error)
+      personalDataService.toggleFavorite(normalizedQuestionId).catch(function (error) {
+        console.warn('Failed to sync favorite removal', error)
       })
     }
     return false
   }
 
-  favorites.unshift(questionId)
+  favorites.unshift(normalizedQuestionId)
   saveFavoriteQuestions(favorites)
   if (personalDataService && isLoggedIn()) {
-    personalDataService.toggleFavorite(questionId).catch(function (error) {
-      console.warn('收藏云同步失败', error)
+    personalDataService.toggleFavorite(normalizedQuestionId).catch(function (error) {
+      console.warn('Failed to sync favorite add', error)
     })
   }
   return true
@@ -356,7 +367,7 @@ function saveSettings(settings, options) {
     const personalDataService = getPersonalDataService()
     if (personalDataService && isLoggedIn()) {
       personalDataService.saveUserSettings(nextSettings).catch(function (error) {
-        console.warn('同步用户设置失败', error)
+        console.warn('Failed to sync user settings', error)
       })
     }
   }

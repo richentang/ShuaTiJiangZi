@@ -30,12 +30,7 @@ Page({
   onShow() {
     storage.initStorage()
     if (storage.isLoggedIn()) {
-      Promise.allSettled([
-        personalDataService.getWrongQuestions(),
-        bankCloudService.getQuestionByIds(storage.getWrongQuestions().map(function (item) {
-          return item.questionId
-        }))
-      ]).finally(function () {
+      this.syncWrongQuestions().finally(function () {
         this.loadWrongQuestions()
       }.bind(this))
       return
@@ -46,12 +41,7 @@ Page({
 
   onPullDownRefresh() {
     if (storage.isLoggedIn()) {
-      Promise.allSettled([
-        personalDataService.getWrongQuestions(),
-        bankCloudService.getQuestionByIds(storage.getWrongQuestions().map(function (item) {
-          return item.questionId
-        }))
-      ]).finally(function () {
+      this.syncWrongQuestions().finally(function () {
         this.loadWrongQuestions()
         wx.stopPullDownRefresh()
       }.bind(this))
@@ -60,6 +50,20 @@ Page({
 
     this.loadWrongQuestions()
     wx.stopPullDownRefresh()
+  },
+
+  syncWrongQuestions() {
+    return personalDataService.getWrongQuestions().then(function () {
+      const questionIds = storage.getWrongQuestions().map(function (item) {
+        return item.questionId
+      }).filter(Boolean)
+
+      if (!questionIds.length) {
+        return null
+      }
+
+      return bankCloudService.getQuestionByIds(questionIds)
+    })
   },
 
   loadWrongQuestions() {

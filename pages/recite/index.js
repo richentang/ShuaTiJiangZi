@@ -2,6 +2,14 @@ const storage = require('../../utils/storage')
 const bankCloudService = require('../../services/bankCloudService')
 const questionUtil = require('../../utils/question')
 
+function ensureQuestionStored(question) {
+  if (!question || !question.id) {
+    return
+  }
+
+  storage.upsertQuestion(question)
+}
+
 Page({
   data: {
     bankId: '',
@@ -55,6 +63,7 @@ Page({
       return
     }
 
+    ensureQuestionStored(this.data.currentQuestion)
     const favorite = storage.toggleFavorite(this.data.currentQuestion.id)
     this.setData({
       favorite: favorite

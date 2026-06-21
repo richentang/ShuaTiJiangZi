@@ -268,6 +268,19 @@ function withOptionState(question, pageData) {
   })
 }
 
+function ensureQuestionStored(question) {
+  if (!question || !question.id) {
+    return
+  }
+
+  if (!storage.getQuestionById(question.id)) {
+    storage.upsertQuestion(question)
+    return
+  }
+
+  storage.upsertQuestion(question)
+}
+
 Page({
   data: {
     isLoading: true,
@@ -589,6 +602,7 @@ Page({
       return
     }
 
+    ensureQuestionStored(this.data.currentQuestion)
     const favorite = storage.toggleFavorite(this.data.currentQuestion.id)
     this.setData({
       favorite: favorite,
@@ -678,6 +692,21 @@ Page({
   },
 
   submitCurrentSession() {
+    const unansweredQuestions = (this.data.questions || []).filter(function (question) {
+      const state = this.getQuestionState(question)
+      return !state.submitted
+    }, this)
+
+    unansweredQuestions.forEach(function (question) {
+      ensureQuestionStored(question)
+      storage.addWrongQuestion({
+        questionId: question.id,
+        bankId: question.bankId,
+        userAnswer: '',
+        answer: questionUtil.formatAnswerForDisplay(question)
+      })
+    })
+
     const summary = this.buildQuizSummary()
 
     storage.set('LATEST_QUIZ_SUMMARY', summary)

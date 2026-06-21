@@ -10,13 +10,30 @@ function setLocalFavorites(items) {
   const favoriteIds = (items || []).map(function (item) {
     return item.questionId
   })
+  const localFavoriteIds = storage.getFavoriteQuestions()
+
+  if (!favoriteIds.length && localFavoriteIds.length) {
+    return localFavoriteIds
+  }
+
   storage.saveFavoriteQuestions(favoriteIds || [])
   return favoriteIds
 }
 
 function setLocalWrongQuestions(items) {
-  storage.saveWrongQuestions(items || [])
-  return items || []
+  const normalizedItems = (items || []).map(function (item) {
+    return Object.assign({}, item, {
+      questionId: String(item.questionId)
+    })
+  })
+  const localWrongItems = storage.getWrongQuestions()
+
+  if (!normalizedItems.length && localWrongItems.length) {
+    return localWrongItems
+  }
+
+  storage.saveWrongQuestions(normalizedItems)
+  return normalizedItems
 }
 
 function setLocalUserSettings(settings) {
