@@ -5,7 +5,7 @@
       <input
         class="search-input"
         value="{{searchKeyword}}"
-        placeholder="搜题库名"
+        placeholder="搜索题库名"
         placeholder-class="search-placeholder"
         confirm-type="search"
         bindinput="onSearchInput"
@@ -60,36 +60,32 @@
         <view class="empty-panel__icon">
           <van-icon name="records" size="72rpx" />
         </view>
-        <view class="empty-panel__title">{{banks.length ? '没有匹配的题库' : '还没有题库'}}</view>
-        <view class="empty-panel__desc">{{banks.length ? '换个关键词试试。' : '先去上传页面导入题目，题库会自动出现在这里。'}}</view>
+        <view class="empty-panel__title">{{banks.length ? '没有匹配的题库' : '还没有系统题库'}}</view>
+        <view class="empty-panel__desc">{{banks.length ? '换个关键词试试看。' : '先在云数据库里准备两套 sourceType = system 的题库。'}}</view>
       </view>
 
       <view wx:else class="bank-rank-list">
-        <van-swipe-cell wx:for="{{filteredBanks}}" wx:key="id" right-width="168">
-          <view class="bank-rank-item">
-            <view class="bank-rank-main" data-id="{{item.id}}" data-count="{{item.questionCount}}" bindtap="startQuiz">
-              <view class="bank-rank-index">{{index + 1}}</view>
-              <view class="bank-rank-info">
-                <view class="bank-rank-name-row">
-                  <view class="bank-rank-name">{{item.name}}</view>
-                  <view class="bank-rank-count">{{item.questionCount}}题</view>
-                </view>
-                <view class="bank-rank-desc">{{item.description || '点击进入开始刷题或背题'}}</view>
-                <view class="bank-rank-meta">
-                  <view class="bank-meta-pill">更新 {{item.updatedText}}</view>
-                  <view class="bank-rank-status">{{item.questionCount > 0 ? '可开始练习' : '等待导入题目'}}</view>
-                </view>
+        <view wx:for="{{filteredBanks}}" wx:key="id" class="bank-rank-item">
+          <view class="bank-rank-main" data-id="{{item.id}}" data-count="{{item.questionCount}}" bindtap="startQuiz">
+            <view class="bank-rank-index">{{index + 1}}</view>
+            <view class="bank-rank-info">
+              <view class="bank-rank-name-row">
+                <view class="bank-rank-name">{{item.name}}</view>
+                <view class="bank-rank-count">{{item.questionCount}}题</view>
+              </view>
+              <view class="bank-rank-desc">{{item.description || '点击进入开始刷题或背题'}}</view>
+              <view class="bank-rank-meta">
+                <view class="bank-meta-pill">更新 {{item.updatedText}}</view>
+                <view class="bank-rank-status">{{item.questionCount > 0 ? '可开始练习' : '等待补充题目'}}</view>
               </view>
             </view>
-
-            <view class="bank-rank-actions">
-              <button class="list-action list-action-secondary" data-id="{{item.id}}" bindtap="goUpload">加题</button>
-              <button class="list-action list-action-ghost" data-id="{{item.id}}" data-count="{{item.questionCount}}" bindtap="startRecite">背题</button>
-              <button class="list-action list-action-primary" data-id="{{item.id}}" data-count="{{item.questionCount}}" bindtap="startQuiz">刷题</button>
-            </view>
           </view>
-          <view slot="right" class="bank-swipe-delete" data-id="{{item.id}}" catchtap="deleteBank">删除</view>
-        </van-swipe-cell>
+
+          <view class="bank-rank-actions">
+            <button class="list-action list-action-ghost" data-id="{{item.id}}" data-count="{{item.questionCount}}" bindtap="startRecite">背题</button>
+            <button class="list-action list-action-primary" data-id="{{item.id}}" data-count="{{item.questionCount}}" bindtap="startQuiz">刷题</button>
+          </view>
+        </view>
       </view>
     </view>
   </view>

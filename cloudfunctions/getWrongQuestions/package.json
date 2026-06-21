@@ -1,0 +1,9 @@
+{
+  "name": "getWrongQuestions",
+  "version": "1.0.0",
+  "description": "Cloud function for reading wrong questions",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

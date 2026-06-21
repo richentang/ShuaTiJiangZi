@@ -1,0 +1,156 @@
+const cloudService = require('./cloudService')
+const storage = require('../utils/storage')
+
+function normalizeBankQuestionCount(bank, questions) {
+  return Object.assign({}, bank, {
+    questionCount: typeof bank.questionCount === 'number'
+      ? bank.questionCount
+      : questions.filter(function (question) {
+        return question.bankId === bank.id
+      }).length
+  })
+}
+
+function setLocalBanksAndQuestions(banks, questions) {
+  const safeBanks = banks || []
+  const safeQuestions = questions || []
+
+  storage.saveBanks(safeBanks.map(function (bank) {
+    return normalizeBankQuestionCount(bank, safeQuestions)
+  }))
+  storage.saveQuestions(safeQuestions)
+
+  return {
+    banks: safeBanks,
+    questions: safeQuestions
+  }
+}
+
+function mergeLocalBanksAndQuestions(banks, questions) {
+  const existingBanks = storage.getBanks()
+  const existingQuestions = storage.getQuestions()
+  const incomingBanks = banks || []
+  const incomingQuestions = questions || []
+
+  const mergedBanks = existingBanks.filter(function (bank) {
+    return !incomingBanks.some(function (item) {
+      return item.id === bank.id
+    })
+  }).concat(incomingBanks)
+
+  const mergedQuestions = existingQuestions.filter(function (question) {
+    return !incomingQuestions.some(function (item) {
+      return item.id === question.id
+    })
+  }).concat(incomingQuestions)
+
+  return setLocalBanksAndQuestions(mergedBanks, mergedQuestions)
+}
+
+function getBanks() {
+  return cloudService.callFunction('getBanks').then(function (res) {
+    const result = res && res.result ? res.result : null
+    if (result) {
+      const existingBanks = storage.getBanks().filter(function (bank) {
+        return bank.sourceType === 'system'
+      })
+      const existingQuestions = storage.getQuestions().filter(function (question) {
+        const bank = existingBanks.find(function (item) {
+          return item.id === question.bankId
+        })
+        return !!bank
+      })
+
+      setLocalBanksAndQuestions(
+        (result.banks || []).concat(existingBanks),
+        (result.questions || []).concat(existingQuestions)
+      )
+    }
+    return result
+  })
+}
+
+function getSystemBanks() {
+  return cloudService.callFunction('getSystemBanks').then(function (res) {
+    return res && res.result ? res.result : null
+  })
+}
+
+function saveBank(bank) {
+  return cloudService.callFunction('saveBank', {
+    bank: bank || {}
+  }).then(function (res) {
+    const result = res && res.result ? res.result : null
+    if (result && result.banks) {
+      setLocalBanksAndQuestions(result.banks, storage.getQuestions())
+    }
+    return result
+  })
+}
+
+function deleteBank(bankId) {
+  return cloudService.callFunction('deleteBank', {
+    bankId: bankId
+  }).then(function (res) {
+    const result = res && res.result ? res.result : null
+    if (result) {
+      setLocalBanksAndQuestions(result.banks || [], result.questions || [])
+    }
+    return result
+  })
+}
+
+function importQuestions(payload) {
+  return cloudService.callFunction('importQuestions', {
+    payload: payload || {}
+  }).then(function (res) {
+    const result = res && res.result ? res.result : null
+    if (result) {
+      setLocalBanksAndQuestions(result.banks || [], result.questions || [])
+    }
+    return result
+  })
+}
+
+function getQuestionsByBank(bankId) {
+  return cloudService.callFunction('getQuestionsByBank', {
+    bankId: bankId
+  }).then(function (res) {
+    const result = res && res.result ? res.result : null
+    if (!result) {
+      return null
+    }
+
+    mergeLocalBanksAndQuestions(result.banks || [], result.questions || [])
+    return result
+  })
+}
+
+function getQuestionByIds(questionIds) {
+  return cloudService.callFunction('getQuestionByIds', {
+    questionIds: questionIds || []
+  }).then(function (res) {
+    const result = res && res.result ? res.result : null
+    if (!result) {
+      return null
+    }
+
+    mergeLocalBanksAndQuestions([], result.questions || [])
+    return result
+  })
+}
+
+function syncAllBanks() {
+  return getBanks()
+}
+
+module.exports = {
+  getBanks: getBanks,
+  getSystemBanks: getSystemBanks,
+  saveBank: saveBank,
+  deleteBank: deleteBank,
+  importQuestions: importQuestions,
+  getQuestionsByBank: getQuestionsByBank,
+  getQuestionByIds: getQuestionByIds,
+  syncAllBanks: syncAllBanks
+}

@@ -5,6 +5,7 @@ const STORAGE_KEYS = {
   WRONG_QUESTIONS: 'WRONG_QUESTIONS',
   FAVORITE_QUESTIONS: 'FAVORITE_QUESTIONS',
   APP_SETTINGS: 'APP_SETTINGS',
+  RECENT_PRACTICE_BANK_IDS: 'RECENT_PRACTICE_BANK_IDS',
   IMPORT_DRAFT: 'IMPORT_DRAFT',
   USER_PROFILE: 'USER_PROFILE',
   LOGIN_SESSION: 'LOGIN_SESSION'
@@ -45,6 +46,18 @@ function remove(key) {
   wx.removeStorageSync(key)
 }
 
+function getPersonalDataService() {
+  try {
+    return require('../services/personalDataService')
+  } catch (error) {
+    return null
+  }
+}
+
+function shouldSyncToCloud(options) {
+  return !(options && options.skipCloudSync)
+}
+
 function clearAll() {
   Object.keys(STORAGE_KEYS).forEach(function (name) {
     remove(STORAGE_KEYS[name])
@@ -74,6 +87,9 @@ function initStorage() {
       createdAt: timestamp,
       updatedAt: timestamp
     }))
+  }
+  if (!wx.getStorageSync(STORAGE_KEYS.RECENT_PRACTICE_BANK_IDS)) {
+    set(STORAGE_KEYS.RECENT_PRACTICE_BANK_IDS, [])
   }
 }
 
@@ -130,6 +146,9 @@ function removeBank(bankId) {
   }))
   saveFavoriteQuestions(getFavoriteQuestions().filter(function (questionId) {
     return removedQuestionIds.indexOf(questionId) === -1
+  }))
+  saveRecentPracticeBankIds(getRecentPracticeBankIds().filter(function (id) {
+    return id !== bankId
   }))
 }
 
@@ -232,6 +251,14 @@ function addStudyRecord(record) {
   const records = getStudyRecords()
   records.unshift(nextRecord)
   saveStudyRecords(records)
+
+  const personalDataService = getPersonalDataService()
+  if (personalDataService && isLoggedIn()) {
+    personalDataService.saveStudyRecord(nextRecord).catch(function (error) {
+      console.warn('同步学习记录失败', error)
+    })
+  }
+
   return nextRecord
 }
 
@@ -251,12 +278,30 @@ function addWrongQuestion(payload) {
     updatedAt: now()
   }))
   saveWrongQuestions(items)
+
+  const personalDataService = getPersonalDataService()
+  if (personalDataService && isLoggedIn()) {
+    personalDataService.syncWrongQuestion('upsert', items[0]).catch(function (error) {
+      console.warn('同步错题失败', error)
+    })
+  }
 }
 
 function removeWrongQuestion(questionId) {
+  const currentItem = getWrongQuestions().find(function (item) {
+    return item.questionId === questionId
+  }) || null
+
   saveWrongQuestions(getWrongQuestions().filter(function (item) {
     return item.questionId !== questionId
   }))
+
+  const personalDataService = getPersonalDataService()
+  if (personalDataService && isLoggedIn() && currentItem) {
+    personalDataService.syncWrongQuestion('remove', currentItem).catch(function (error) {
+      console.warn('移除云端错题失败', error)
+    })
+  }
 }
 
 function getFavoriteQuestions() {
@@ -274,15 +319,26 @@ function isFavorite(questionId) {
 function toggleFavorite(questionId) {
   const favorites = getFavoriteQuestions()
   const index = favorites.indexOf(questionId)
+  const personalDataService = getPersonalDataService()
 
   if (index > -1) {
     favorites.splice(index, 1)
     saveFavoriteQuestions(favorites)
+    if (personalDataService && isLoggedIn()) {
+      personalDataService.toggleFavorite(questionId).catch(function (error) {
+        console.warn('取消收藏云同步失败', error)
+      })
+    }
     return false
   }
 
   favorites.unshift(questionId)
   saveFavoriteQuestions(favorites)
+  if (personalDataService && isLoggedIn()) {
+    personalDataService.toggleFavorite(questionId).catch(function (error) {
+      console.warn('收藏云同步失败', error)
+    })
+  }
   return true
 }
 
@@ -290,10 +346,43 @@ function getSettings() {
   return get(STORAGE_KEYS.APP_SETTINGS, DEFAULT_SETTINGS)
 }
 
-function saveSettings(settings) {
-  return set(STORAGE_KEYS.APP_SETTINGS, Object.assign({}, getSettings(), settings, {
+function saveSettings(settings, options) {
+  const nextSettings = Object.assign({}, getSettings(), settings, {
     updatedAt: now()
-  }))
+  })
+  const result = set(STORAGE_KEYS.APP_SETTINGS, nextSettings)
+
+  if (shouldSyncToCloud(options)) {
+    const personalDataService = getPersonalDataService()
+    if (personalDataService && isLoggedIn()) {
+      personalDataService.saveUserSettings(nextSettings).catch(function (error) {
+        console.warn('同步用户设置失败', error)
+      })
+    }
+  }
+
+  return result
+}
+
+function getRecentPracticeBankIds() {
+  return get(STORAGE_KEYS.RECENT_PRACTICE_BANK_IDS, [])
+}
+
+function saveRecentPracticeBankIds(bankIds) {
+  return set(STORAGE_KEYS.RECENT_PRACTICE_BANK_IDS, bankIds || [])
+}
+
+function recordRecentPracticeBank(bankId) {
+  if (!bankId) {
+    return getRecentPracticeBankIds()
+  }
+
+  const recentIds = getRecentPracticeBankIds().filter(function (item) {
+    return item !== bankId
+  })
+  recentIds.unshift(bankId)
+  saveRecentPracticeBankIds(recentIds.slice(0, 20))
+  return getRecentPracticeBankIds()
 }
 
 function getImportDraft() {
@@ -332,7 +421,7 @@ function clearLoginState() {
 function isLoggedIn() {
   const profile = getUserProfile()
   const session = getLoginSession()
-  return !!(profile && session && session.code)
+  return !!(profile && session && session.openid)
 }
 
 module.exports = {
@@ -368,6 +457,9 @@ module.exports = {
   toggleFavorite: toggleFavorite,
   getSettings: getSettings,
   saveSettings: saveSettings,
+  getRecentPracticeBankIds: getRecentPracticeBankIds,
+  saveRecentPracticeBankIds: saveRecentPracticeBankIds,
+  recordRecentPracticeBank: recordRecentPracticeBank,
   getImportDraft: getImportDraft,
   saveImportDraft: saveImportDraft,
   clearImportDraft: clearImportDraft,

@@ -1,4 +1,5 @@
 const storage = require('../../utils/storage')
+const bankCloudService = require('../../services/bankCloudService')
 const questionUtil = require('../../utils/question')
 
 const TYPE_OPTIONS = [
@@ -35,7 +36,7 @@ function splitFillAnswers(answer) {
   }
 
   return String(answer || '')
-    .split(/[\n,，|/;；#]+/)
+    .split(/[\n,，/;；]+/)
     .map(function (item) {
       return item.trim()
     })
@@ -205,7 +206,7 @@ function buildQuestionFromEditor(editor) {
     })
     const checkedKeys = (editor.options || []).filter(function (item) {
       return item.checked
-    }).map(function (item, index, list) {
+    }).map(function (item) {
       return item.key
     })
 
@@ -213,9 +214,6 @@ function buildQuestionFromEditor(editor) {
     if (editor.type === questionUtil.QUESTION_TYPES.MULTIPLE) {
       raw.answer = checkedKeys
       raw.answerText = checkedKeys.join('、')
-    } else if (editor.type === questionUtil.QUESTION_TYPES.JUDGE) {
-      raw.answer = checkedKeys[0] || ''
-      raw.answerText = checkedKeys[0] || ''
     } else {
       raw.answer = checkedKeys[0] || ''
       raw.answerText = checkedKeys[0] || ''
@@ -530,9 +528,7 @@ Page({
 
   addChoiceOption() {
     const options = (this.data.editor.options || []).slice()
-    const key = this.data.editor.type === questionUtil.QUESTION_TYPES.JUDGE
-      ? String.fromCharCode(65 + options.length)
-      : String.fromCharCode(65 + options.length)
+    const key = String.fromCharCode(65 + options.length)
 
     options.push({
       id: storage.createId('option'),
@@ -665,7 +661,59 @@ Page({
     }
 
     const bankName = String(this.data.bankName || '').trim() || '导入题库'
-    let bankId = this.data.targetBankId || ''
+    const targetBankId = this.data.targetBankId || ''
+    const existingQuestions = targetBankId ? storage.getQuestionsByBankId(targetBankId) : []
+    const normalizedQuestions = this.data.questions.map(function (question, index) {
+      return questionUtil.normalizeQuestion(
+        buildQuestionFromEditor(createEditorFromQuestion(question)),
+        targetBankId,
+        existingQuestions.length + index
+      )
+    })
+    const questionsToSave = existingQuestions.concat(normalizedQuestions)
+
+    const finishSuccess = function () {
+      storage.saveSettings({
+        uploadBankId: ''
+      })
+      storage.clearImportDraft()
+
+      wx.showModal({
+        title: '上传完成',
+        content: '已成功导入 ' + questionsToSave.length + ' 题。',
+        showCancel: false,
+        success: function () {
+          wx.switchTab({
+            url: '/pages/bank/index'
+          })
+        }
+      })
+    }
+
+    if (storage.isLoggedIn()) {
+      bankCloudService.importQuestions({
+        bankId: targetBankId,
+        bank: {
+          id: targetBankId,
+          name: bankName,
+          description: this.data.bankDescription,
+          createdAt: Date.now(),
+          sourceType: 'user'
+        },
+        questions: questionsToSave
+      }).then(function () {
+        finishSuccess()
+      }).catch(function (error) {
+        console.error('导入题库失败', error)
+        wx.showToast({
+          title: '导入失败，请重试',
+          icon: 'none'
+        })
+      })
+      return
+    }
+
+    let bankId = targetBankId
     if (!bankId) {
       const bank = storage.upsertBank({
         name: bankName,
@@ -678,33 +726,13 @@ Page({
         description: this.data.bankDescription || storage.getBankById(bankId).description || ''
       }))
     }
-    const existingQuestions = storage.getBankById(bankId)
-      ? storage.getQuestionsByBankId(bankId)
-      : []
-    const importedQuestions = this.data.questions.map(function (question, index) {
-      return questionUtil.normalizeQuestion(
-        buildQuestionFromEditor(createEditorFromQuestion(question)),
-        bankId,
-        existingQuestions.length + index
-      )
-    })
-    const questionsToSave = existingQuestions.concat(importedQuestions)
 
-    storage.saveQuestionsForBank(bankId, questionsToSave)
-    storage.saveSettings({
-      uploadBankId: ''
-    })
-    storage.clearImportDraft()
-
-    wx.showModal({
-      title: '上传完成',
-      content: '已成功导入 ' + questionsToSave.length + ' 题。',
-      showCancel: false,
-      success: function () {
-        wx.switchTab({
-          url: '/pages/bank/index'
-        })
-      }
-    })
+    storage.saveQuestionsForBank(bankId, questionsToSave.map(function (question, index) {
+      return Object.assign({}, question, {
+        bankId: bankId,
+        sort: index
+      })
+    }))
+    finishSuccess()
   }
 })

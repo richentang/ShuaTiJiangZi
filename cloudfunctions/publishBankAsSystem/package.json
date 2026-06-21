@@ -1,0 +1,9 @@
+{
+  "name": "publishBankAsSystem",
+  "version": "1.0.0",
+  "description": "Publish a user bank and its questions as system data",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

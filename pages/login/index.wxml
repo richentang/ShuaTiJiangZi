@@ -2,15 +2,31 @@
   <view class="login-header">
     <view class="brand-mark">刷</view>
     <view class="brand-title">刷题匠</view>
-    <view class="brand-subtitle">选择登录方式</view>
+    <view class="brand-subtitle">使用微信身份创建你的学习账号</view>
   </view>
 
   <view class="login-panel">
-    <view class="panel-title">微信账号快捷登录</view>
-    <view class="panel-desc">授权后会在当前设备保存你的头像、昵称和本地登录状态。</view>
+    <view class="panel-title">微信云登录</view>
+    <view class="panel-desc">首次登录会在云数据库创建用户记录，后续题库、错题本和学习数据都会基于这个账号同步。</view>
+
+    <view class="profile-editor">
+      <button class="avatar-picker" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+        <image wx:if="{{avatarUrl}}" class="avatar-preview" src="{{avatarUrl}}" mode="aspectFill"></image>
+        <view wx:else class="avatar-placeholder">选择头像</view>
+      </button>
+
+      <input
+        class="nickname-input"
+        type="nickname"
+        maxlength="20"
+        placeholder="请输入昵称"
+        value="{{nickName}}"
+        bindinput="onNickNameInput"
+      />
+    </view>
 
     <button class="wechat-btn" bindtap="handleWechatLogin" loading="{{loading}}">
-      微信账号快捷登录
+      立即登录并创建云端账号
     </button>
 
     <view class="agreement-row" bindtap="toggleAgreement">

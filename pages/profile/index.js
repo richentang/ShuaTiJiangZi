@@ -1,4 +1,5 @@
 const storage = require('../../utils/storage')
+const personalDataService = require('../../services/personalDataService')
 
 function startOfDay(date) {
   const target = new Date(date)
@@ -47,10 +48,25 @@ Page({
 
   onShow() {
     storage.initStorage()
+    if (storage.isLoggedIn()) {
+      personalDataService.syncAll().finally(function () {
+        this.loadProfile()
+      }.bind(this))
+      return
+    }
+
     this.loadProfile()
   },
 
   onPullDownRefresh() {
+    if (storage.isLoggedIn()) {
+      personalDataService.syncAll().finally(function () {
+        this.loadProfile()
+        wx.stopPullDownRefresh()
+      }.bind(this))
+      return
+    }
+
     this.loadProfile()
     wx.stopPullDownRefresh()
   },
@@ -89,7 +105,7 @@ Page({
 
     wx.showModal({
       title: '退出登录',
-      content: '将清除当前设备保存的微信登录信息，学习数据不会被删除。',
+      content: '将清除当前设备保存的云登录信息，学习数据不会被删除。',
       success: function (res) {
         if (!res.confirm) {
           return
@@ -128,7 +144,7 @@ Page({
 
     wx.showModal({
       title: '清空本地数据',
-      content: '这会删除题库、题目、学习记录、错题和收藏，操作不可恢复。',
+      content: '这会删除当前设备上的题库、题目、学习记录、错题和收藏，操作不可恢复。',
       confirmText: '确认清空',
       confirmColor: '#EF4444',
       success: function (res) {

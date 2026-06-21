@@ -1,4 +1,5 @@
 const storage = require('../../utils/storage')
+const bankCloudService = require('../../services/bankCloudService')
 
 function formatDate(timestamp) {
   if (!timestamp) {
@@ -52,13 +53,38 @@ Page({
   },
 
   onPullDownRefresh() {
-    this.loadBanks()
-    wx.stopPullDownRefresh()
+    this.loadBanks().finally(function () {
+      wx.stopPullDownRefresh()
+    })
   },
 
   loadBanks() {
+    const page = this
+
+    if (storage.isLoggedIn()) {
+      return bankCloudService.getSystemBanks().then(function (result) {
+        const banks = (result && result.banks ? result.banks : []).map(function (bank) {
+          return Object.assign({}, bank, {
+            updatedText: formatDate(bank.updatedAt || bank.createdAt)
+          })
+        })
+
+        page.setData({
+          banks: banks,
+          filteredBanks: filterBanks(banks, page.data.searchKeyword)
+        })
+      }).catch(function () {
+        page.setData({
+          banks: [],
+          filteredBanks: []
+        })
+      })
+    }
+
     const questions = storage.getQuestions()
-    const banks = storage.getBanks().map(function (bank) {
+    const banks = storage.getBanks().filter(function (bank) {
+      return bank.sourceType === 'system'
+    }).map(function (bank) {
       const questionCount = questions.filter(function (question) {
         return question.bankId === bank.id
       }).length
@@ -73,6 +99,8 @@ Page({
       banks: banks,
       filteredBanks: filterBanks(banks, this.data.searchKeyword)
     })
+
+    return Promise.resolve()
   },
 
   onSearchInput(event) {
@@ -125,46 +153,13 @@ Page({
     })
   },
 
-  deleteBank(event) {
-    const bankId = event.currentTarget.dataset.id
-    const page = this
-
-    wx.showModal({
-      title: '删除题库',
-      content: '题库和题目会一起删除，是否继续？',
-      confirmColor: '#EF4444',
-      success: function (res) {
-        if (!res.confirm) {
-          return
-        }
-
-        storage.removeBank(bankId)
-        page.loadBanks()
-        wx.showToast({
-          title: '已删除',
-          icon: 'success'
-        })
-      }
-    })
-  },
-
-  goUpload(event) {
-    const bankId = event.currentTarget.dataset.id
-    storage.saveSettings({
-      uploadBankId: bankId
-    })
-    wx.navigateTo({
-      url: '/pages/upload/index'
-    })
-  },
-
   startQuiz(event) {
     const bankId = event.currentTarget.dataset.id
     const questionCount = Number(event.currentTarget.dataset.count || 0)
 
     if (!questionCount) {
       wx.showToast({
-        title: '请先添加题目',
+        title: '该题库暂无题目',
         icon: 'none'
       })
       return
@@ -181,7 +176,7 @@ Page({
 
     if (!questionCount) {
       wx.showToast({
-        title: '请先添加题目',
+        title: '该题库暂无题目',
         icon: 'none'
       })
       return

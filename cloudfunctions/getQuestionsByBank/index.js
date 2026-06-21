@@ -1,0 +1,83 @@
+const cloud = require('wx-server-sdk')
+
+cloud.init({
+  env: cloud.DYNAMIC_CURRENT_ENV
+})
+
+const db = cloud.database()
+const _ = db.command
+const banksCollection = db.collection('question_banks')
+const questionsCollection = db.collection('questions')
+
+exports.main = async function (event) {
+  const wxContext = cloud.getWXContext()
+  const bankId = event && event.bankId ? String(event.bankId) : ''
+
+  if (!bankId) {
+    throw new Error('BANK_ID_REQUIRED')
+  }
+
+  const bankResult = await banksCollection.where(_.or([
+    {
+      ownerOpenId: wxContext.OPENID,
+      bankId: bankId
+    },
+    {
+      sourceType: 'system',
+      bankId: bankId
+    }
+  ])).limit(1).get()
+
+  const banks = (bankResult.data || []).map(function (item) {
+    return {
+      id: item.bankId,
+      name: item.name,
+      description: item.description || '',
+      questionCount: Number(item.questionCount) || 0,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+      sourceType: item.sourceType || 'user',
+      ownerOpenId: item.ownerOpenId,
+      creatorOpenId: item.creatorOpenId
+    }
+  })
+
+  const questionsResult = await questionsCollection.where(_.or([
+    {
+      ownerOpenId: wxContext.OPENID,
+      bankId: bankId
+    },
+    {
+      ownerOpenId: 'system',
+      bankId: bankId
+    }
+  ])).orderBy('sort', 'asc').get()
+
+  return {
+    banks: banks,
+    questions: (questionsResult.data || []).map(function (item) {
+      return {
+        id: item.questionId,
+        bankId: item.bankId,
+        type: item.type,
+        typeLabel: item.typeLabel || '',
+        title: item.stem,
+        options: item.options || [],
+        answer: item.answer,
+        answerText: item.answerText || '',
+        analysis: item.analysis || '',
+        difficulty: item.difficulty || 'normal',
+        tags: item.tags || [],
+        sort: Number(item.sort) || 0,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt,
+        materialLabel: item.materialLabel || '',
+        materialTitle: item.materialTitle || '',
+        materialContent: item.materialContent || '',
+        blankCount: Number(item.blankCount) || 0,
+        answerOrdered: !!item.answerOrdered,
+        caseSensitive: !!item.caseSensitive
+      }
+    })
+  }
+}

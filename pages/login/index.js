@@ -1,18 +1,13 @@
+const authService = require('../../services/authService')
+const personalDataService = require('../../services/personalDataService')
 const storage = require('../../utils/storage')
-
-function wxPromise(api, options) {
-  return new Promise(function (resolve, reject) {
-    api(Object.assign({}, options, {
-      success: resolve,
-      fail: reject
-    }))
-  })
-}
 
 Page({
   data: {
     agreed: true,
-    loading: false
+    loading: false,
+    nickName: '',
+    avatarUrl: ''
   },
 
   onLoad() {
@@ -21,6 +16,15 @@ Page({
     if (storage.isLoggedIn()) {
       wx.switchTab({
         url: '/pages/profile/index'
+      })
+      return
+    }
+
+    const userInfo = storage.getUserProfile()
+    if (userInfo) {
+      this.setData({
+        nickName: userInfo.nickName || '',
+        avatarUrl: userInfo.avatarUrl || ''
       })
     }
   },
@@ -34,9 +38,21 @@ Page({
   showAgreement() {
     wx.showModal({
       title: '用户协议与隐私政策',
-      content: '当前页面已接入微信账号快捷登录。若后续准备正式上线，建议补充你自己的用户协议和隐私政策详情页。',
+      content: '登录后我们会基于微信身份创建你的学习账户，并保存昵称、头像和最近登录时间，用于后续同步题库、错题和学习记录。',
       showCancel: false,
       confirmText: '我知道了'
+    })
+  },
+
+  onNickNameInput(event) {
+    this.setData({
+      nickName: event.detail.value || ''
+    })
+  },
+
+  onChooseAvatar(event) {
+    this.setData({
+      avatarUrl: event.detail && event.detail.avatarUrl ? event.detail.avatarUrl : ''
     })
   },
 
@@ -53,23 +69,34 @@ Page({
       return
     }
 
+    const profile = {
+      nickName: (this.data.nickName || '').trim(),
+      avatarUrl: this.data.avatarUrl || ''
+    }
+
+    if (!profile.nickName) {
+      wx.showToast({
+        title: '请先填写昵称',
+        icon: 'none'
+      })
+      return
+    }
+
+    if (!profile.avatarUrl) {
+      wx.showToast({
+        title: '请先选择头像',
+        icon: 'none'
+      })
+      return
+    }
+
     this.setData({
       loading: true
     })
 
     try {
-      const loginRes = await wxPromise(wx.login)
-      const profileRes = await wxPromise(wx.getUserProfile, {
-        desc: '用于完善学习账号信息'
-      })
-
-      storage.saveUserProfile(Object.assign({}, profileRes.userInfo, {
-        loginAt: Date.now()
-      }))
-      storage.saveLoginSession({
-        code: loginRes.code,
-        loginAt: Date.now()
-      })
+      await authService.login(profile)
+      await personalDataService.syncAll()
 
       wx.showToast({
         title: '登录成功',
@@ -80,10 +107,11 @@ Page({
         wx.switchTab({
           url: '/pages/profile/index'
         })
-      }, 300)
+      }, 250)
     } catch (error) {
+      console.error('登录失败', error)
       wx.showToast({
-        title: '微信登录未完成',
+        title: '登录失败，请重试',
         icon: 'none'
       })
     } finally {

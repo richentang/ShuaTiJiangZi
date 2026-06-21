@@ -1,4 +1,6 @@
 const storage = require('../../utils/storage')
+const bankCloudService = require('../../services/bankCloudService')
+const personalDataService = require('../../services/personalDataService')
 const questionUtil = require('../../utils/question')
 
 function formatDate(timestamp) {
@@ -27,10 +29,31 @@ Page({
 
   onShow() {
     storage.initStorage()
+    if (storage.isLoggedIn()) {
+      Promise.allSettled([
+        personalDataService.getFavorites(),
+        bankCloudService.getQuestionByIds(storage.getFavoriteQuestions())
+      ]).finally(function () {
+        this.loadFavorites()
+      }.bind(this))
+      return
+    }
+
     this.loadFavorites()
   },
 
   onPullDownRefresh() {
+    if (storage.isLoggedIn()) {
+      Promise.allSettled([
+        personalDataService.getFavorites(),
+        bankCloudService.getQuestionByIds(storage.getFavoriteQuestions())
+      ]).finally(function () {
+        this.loadFavorites()
+        wx.stopPullDownRefresh()
+      }.bind(this))
+      return
+    }
+
     this.loadFavorites()
     wx.stopPullDownRefresh()
   },
@@ -65,7 +88,7 @@ Page({
       favoriteItems: items,
       stats: {
         total: items.length,
-        single: items.filter(function (item) { return item.typeText === '选择题' }).length,
+        single: items.filter(function (item) { return item.typeText === '单选题' || item.typeText === '选择题' }).length,
         fill: items.filter(function (item) { return item.typeText === '填空题' }).length,
         essay: items.filter(function (item) { return item.typeText === '简答题' }).length
       }

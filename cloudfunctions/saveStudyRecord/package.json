@@ -1,0 +1,9 @@
+{
+  "name": "saveStudyRecord",
+  "version": "1.0.0",
+  "description": "Cloud function for saving study records",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

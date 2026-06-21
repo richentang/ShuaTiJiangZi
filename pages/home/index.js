@@ -1,4 +1,6 @@
 const storage = require('../../utils/storage')
+const personalDataService = require('../../services/personalDataService')
+const bankCloudService = require('../../services/bankCloudService')
 
 function startOfDay(date) {
   const target = new Date(date)
@@ -55,6 +57,12 @@ function getFavoriteCount() {
   return storage.getFavoriteQuestions().length
 }
 
+function getBankCount(bank, questions) {
+  return bank.questionCount || questions.filter(function (question) {
+    return question.bankId === bank.id
+  }).length
+}
+
 Page({
   data: {
     greeting: '',
@@ -68,37 +76,59 @@ Page({
     weekDays: [],
     recentBank: null,
     hasBank: false,
-    notice: '6月8日更新“湖北恩施学院 2026 病原生物学”题库',
+    notice: '最近更新了云端题库与学习数据同步能力',
     banners: [
       {
         id: 'banner-ai',
-        title: 'AI 导入 · 重装未来',
-        desc: '预留轮播图位，后续可替换为运营图片',
+        title: 'AI 导入，持续进化',
+        desc: '后续可以继续接入 PDF、Word、Excel 智能导入',
         image: ''
       },
       {
         id: 'banner-pdf',
-        title: '支持文本导入',
-        desc: '复制题目文本，快速生成本地题库',
+        title: '支持文本快速导入',
+        desc: '复制题目文本，快速生成题库草稿',
         image: ''
       },
       {
         id: 'banner-review',
-        title: '复习更有节奏',
-        desc: '错题自动沉淀，随时回炉练习',
+        title: '错题自动沉淀',
+        desc: '收藏、错题、学习记录都已支持云端同步',
         image: ''
       }
     ],
     activeRecentTab: 'recent',
-    recentList: []
+    recentList: [],
+    importList: []
   },
 
   onShow() {
     storage.initStorage()
+    if (storage.isLoggedIn()) {
+      Promise.allSettled([
+        personalDataService.syncAll(),
+        bankCloudService.getBanks()
+      ]).finally(function () {
+        this.loadHomeData()
+      }.bind(this))
+      return
+    }
+
     this.loadHomeData()
   },
 
   onPullDownRefresh() {
+    if (storage.isLoggedIn()) {
+      Promise.allSettled([
+        personalDataService.syncAll(),
+        bankCloudService.getBanks()
+      ]).finally(function () {
+        this.loadHomeData()
+        wx.stopPullDownRefresh()
+      }.bind(this))
+      return
+    }
+
     this.loadHomeData()
     wx.stopPullDownRefresh()
   },
@@ -109,15 +139,32 @@ Page({
     const records = storage.getStudyRecords()
     const wrongQuestions = storage.getWrongQuestions()
     const weekDays = getWeekDays()
-    const recentList = banks.map(function (bank) {
+    const userBanks = banks.filter(function (bank) {
+      return bank.sourceType !== 'system'
+    })
+    const importList = userBanks.map(function (bank) {
       return {
         id: bank.id,
         name: bank.name,
-        count: bank.questionCount || questions.filter(function (question) {
-          return question.bankId === bank.id
-        }).length
+        sourceType: bank.sourceType || 'user',
+        count: getBankCount(bank, questions)
       }
     })
+    const recentList = storage.getRecentPracticeBankIds().map(function (bankId) {
+      const bank = banks.find(function (item) {
+        return item.id === bankId
+      })
+      if (!bank) {
+        return null
+      }
+
+      return {
+        id: bank.id,
+        name: bank.name,
+        sourceType: bank.sourceType || 'user',
+        count: getBankCount(bank, questions)
+      }
+    }).filter(Boolean)
 
     records.forEach(function (record) {
       const recordDay = startOfDay(record.answeredAt || 0)
@@ -129,12 +176,14 @@ Page({
       }
     })
 
-    const recentBank = banks.length ? banks[0] : null
+    const recentBank = recentList.length
+      ? recentList[0]
+      : (importList.length ? importList[0] : null)
 
     this.setData({
       greeting: getGreeting(),
       stats: {
-        bankCount: banks.length,
+        bankCount: userBanks.length,
         practiceableCount: questions.length,
         reviewCount: wrongQuestions.length,
         favoriteCount: getFavoriteCount(),
@@ -143,7 +192,8 @@ Page({
       weekDays: weekDays,
       recentBank: recentBank,
       hasBank: !!recentBank,
-      recentList: recentList
+      recentList: recentList,
+      importList: importList
     })
   },
 
@@ -193,6 +243,17 @@ Page({
       confirmColor: '#EF4444',
       success: function (res) {
         if (!res.confirm) {
+          return
+        }
+
+        if (storage.isLoggedIn()) {
+          bankCloudService.deleteBank(bankId).finally(function () {
+            page.loadHomeData()
+            wx.showToast({
+              title: '已删除',
+              icon: 'success'
+            })
+          })
           return
         }
 

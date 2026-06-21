@@ -1,0 +1,9 @@
+{
+  "name": "getQuestionByIds",
+  "version": "1.0.0",
+  "description": "Cloud function for reading questions by ids",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

@@ -1,4 +1,5 @@
 const storage = require('../../utils/storage')
+const bankCloudService = require('../../services/bankCloudService')
 const questionUtil = require('../../utils/question')
 
 Page({
@@ -15,7 +16,16 @@ Page({
 
   onLoad(options) {
     storage.initStorage()
-    this.initRecite(options || {})
+    const reciteOptions = options || {}
+
+    if (storage.isLoggedIn() && reciteOptions.bankId) {
+      bankCloudService.getQuestionsByBank(reciteOptions.bankId).finally(function () {
+        this.initRecite(reciteOptions)
+      }.bind(this))
+      return
+    }
+
+    this.initRecite(reciteOptions)
   },
 
   initRecite(options) {

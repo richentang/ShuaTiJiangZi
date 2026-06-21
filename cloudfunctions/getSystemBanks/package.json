@@ -1,0 +1,9 @@
+{
+  "name": "getSystemBanks",
+  "version": "1.0.0",
+  "description": "Cloud function for reading system question banks",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "getUserProfile",
+  "version": "1.0.0",
+  "description": "Cloud function for reading current user profile",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

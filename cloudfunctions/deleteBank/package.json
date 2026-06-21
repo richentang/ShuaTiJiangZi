@@ -1,0 +1,9 @@
+{
+  "name": "deleteBank",
+  "version": "1.0.0",
+  "description": "Cloud function for deleting a question bank",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

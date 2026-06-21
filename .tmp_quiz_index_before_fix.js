@@ -1,0 +1,818 @@
+const storage = require('../../utils/storage')
+const bankCloudService = require('../../services/bankCloudService')
+const questionUtil = require('../../utils/question')
+
+function trim(value) {
+  return String(value === undefined || value === null ? '' : value).trim()
+}
+
+function getQuestionIdsFromWrongBook() {
+  return storage.getWrongQuestions().map(function (item) {
+    return item.questionId
+  })
+}
+
+function getFavoriteQuestionIds() {
+  return storage.getFavoriteQuestions()
+}
+
+function extractOptionLetters(value) {
+  const text = trim(Array.isArray(value) ? value.join('') : value).toUpperCase()
+  const letters = text.match(/[A-H]/g) || []
+  const unique = []
+
+  letters.forEach(function (letter) {
+    if (unique.indexOf(letter) === -1) {
+      unique.push(letter)
+    }
+  })
+
+  return unique
+}
+
+function normalizeJudgeAnswer(value) {
+  const text = trim(value).toLowerCase()
+
+  if (['正确', '�?, 'true', 't', 'yes', 'y', '1'].indexOf(text) > -1) {
+    return '正确'
+  }
+
+  if (['错误', '�?, 'false', 'f', 'no', 'n', '0'].indexOf(text) > -1) {
+    return '错误'
+  }
+
+  return ''
+}
+
+function getQuestionType(question) {
+  return question && question.type
+}
+
+function getInitialAnswerState() {
+  return {
+    userAnswer: '',
+    selectedOption: '',
+    selectedOptions: [],
+    submitted: false,
+    result: null,
+    startedAt: 0
+  }
+}
+
+function createOptionItem(key, text) {
+  return {
+    key: key,
+    text: trim(text)
+  }
+}
+
+function extractInlineChoiceAnswer(text) {
+  const source = trim(text)
+  let answer = ''
+  let title = source
+  const bracketMatch = source.match(/[�?]\s*([A-H]{1,8})\s*[)）]/i)
+
+  if (bracketMatch) {
+    answer = bracketMatch[1].toUpperCase()
+    title = trim(title.replace(bracketMatch[0], ''))
+  }
+
+  const answerMatch = title.match(/(?:答案|�?\s*[:：]?\s*([A-H]{1,8})\s*$/i)
+  if (answerMatch) {
+    answer = answer || answerMatch[1].toUpperCase()
+    title = trim(title.replace(answerMatch[0], ''))
+  }
+
+  return {
+    title: title,
+    answer: answer
+  }
+}
+
+function splitChoiceQuestionFromTitle(title) {
+  const compact = trim(title).replace(/\s+/g, ' ')
+  const optionStart = compact.search(/A(?:[.．�?）]|(?=[\u4e00-\u9fa5]))/)
+
+  if (optionStart <= 0) {
+    return null
+  }
+
+  const rawHeader = trim(compact.slice(0, optionStart))
+  const rest = trim(compact.slice(optionStart))
+  const starts = []
+  const reg = /([A-H])(?:[.．�?）]|(?=[\u4e00-\u9fa5]))/g
+  let match
+
+  while ((match = reg.exec(rest))) {
+    starts.push({
+      key: match[1],
+      index: match.index
+    })
+  }
+
+  if (starts.length < 2) {
+    return null
+  }
+
+  const header = extractInlineChoiceAnswer(rawHeader)
+  const options = starts.map(function (item, index) {
+    const end = index + 1 < starts.length ? starts[index + 1].index : rest.length
+    const segment = trim(rest.slice(item.index, end))
+    const text = trim(segment.replace(/^([A-H])(?:[.．�?）]?\s*)/, ''))
+
+    return createOptionItem(item.key, text)
+  }).filter(function (item) {
+    return item.text
+  })
+
+  if (options.length < 2) {
+    return null
+  }
+
+  return {
+    title: header.title,
+    answer: header.answer,
+    options: options
+  }
+}
+
+function normalizeQuestionForQuiz(rawQuestion) {
+  const decorated = questionUtil.decorateQuestion(rawQuestion)
+  let title = trim(decorated.title)
+  let answer = decorated.answer
+  let answerText = trim(decorated.answerText)
+  let type = decorated.type
+  let optionList = Array.isArray(decorated.optionList) ? decorated.optionList.slice() : []
+
+  if (!optionList.length) {
+    const parsedChoice = splitChoiceQuestionFromTitle(title)
+
+    if (parsedChoice) {
+      title = parsedChoice.title
+      optionList = parsedChoice.options
+
+      if (!trim(answerText) && parsedChoice.answer) {
+        answerText = parsedChoice.answer
+      }
+
+      if ((!answer || (Array.isArray(answer) && !answer.length)) && parsedChoice.answer) {
+        answer = parsedChoice.answer
+      }
+    }
+  }
+
+  if (optionList.length) {
+    const letters = extractOptionLetters(answerText || answer)
+    type = letters.length > 1 ? questionUtil.QUESTION_TYPES.MULTIPLE : questionUtil.QUESTION_TYPES.SINGLE
+    answer = type === questionUtil.QUESTION_TYPES.MULTIPLE ? letters : (letters[0] || trim(answer))
+    answerText = type === questionUtil.QUESTION_TYPES.MULTIPLE ? letters.join('�?) : trim(answer)
+  } else if (normalizeJudgeAnswer(answerText || answer)) {
+    type = questionUtil.QUESTION_TYPES.JUDGE
+    answer = normalizeJudgeAnswer(answerText || answer)
+    answerText = answer
+    optionList = [
+      createOptionItem('正确', '正确'),
+      createOptionItem('错误', '错误')
+    ]
+  } else if (Number(decorated.blankCount || 0) > 0) {
+    type = questionUtil.QUESTION_TYPES.FILL
+  }
+
+  return Object.assign({}, decorated, {
+    title: title,
+    type: type,
+    answer: answer,
+    answerText: answerText || questionUtil.formatAnswerForDisplay(Object.assign({}, decorated, {
+      type: type,
+      answer: answer
+    })),
+    optionList: optionList,
+    typeText: questionUtil.getTypeText(type, '')
+  })
+}
+
+function getAnswerPayload(question, data) {
+  if (!question) {
+    return ''
+  }
+
+  if (getQuestionType(question) === questionUtil.QUESTION_TYPES.MULTIPLE) {
+    return data.selectedOptions.slice()
+  }
+
+  if (
+    getQuestionType(question) === questionUtil.QUESTION_TYPES.SINGLE ||
+    getQuestionType(question) === questionUtil.QUESTION_TYPES.JUDGE
+  ) {
+    return data.selectedOption || data.userAnswer
+  }
+
+  return data.userAnswer
+}
+
+function hasAnswered(question, data) {
+  const payload = getAnswerPayload(question, data)
+
+  if (Array.isArray(payload)) {
+    return payload.length > 0
+  }
+
+  return !!trim(payload)
+}
+
+function formatDuration(seconds) {
+  const safeSeconds = Math.max(0, Number(seconds) || 0)
+  const minutes = Math.floor(safeSeconds / 60)
+  const remainSeconds = safeSeconds % 60
+
+  return String(minutes).padStart(2, '0') + ':' + String(remainSeconds).padStart(2, '0')
+}
+
+function buildReviewResult(question, userAnswer, isAnswered) {
+  const judgedResult = questionUtil.judgeAnswer(question, userAnswer)
+  const isCorrect = isAnswered && judgedResult.canJudge && judgedResult.isCorrect
+
+  return Object.assign({}, judgedResult, {
+    isCorrect: isCorrect,
+    feedbackTitle: isAnswered
+      ? (isCorrect ? '回答正确' : '回答错误')
+      : '未作�?
+  })
+}
+
+function withOptionState(question, pageData) {
+  if (!question || !Array.isArray(question.optionList) || !question.optionList.length) {
+    return question
+  }
+
+  const selectedOption = pageData.selectedOption
+  const selectedOptions = pageData.selectedOptions || []
+  const result = pageData.result || {}
+  const correctAnswerList = result.correctAnswerList || []
+  const submitted = !!pageData.submitted
+
+  const optionList = question.optionList.map(function (option) {
+    const selected = getQuestionType(question) === questionUtil.QUESTION_TYPES.MULTIPLE
+      ? selectedOptions.indexOf(option.key) > -1
+      : selectedOption === option.key
+    const correct = submitted && correctAnswerList.indexOf(option.key) > -1
+    const wrong = submitted && selected && result.canJudge && !result.isCorrect && !correct
+
+    return Object.assign({}, option, {
+      selected: selected,
+      correct: correct,
+      wrong: wrong
+    })
+  })
+
+  return Object.assign({}, question, {
+    optionList: optionList
+  })
+}
+
+Page({
+  data: {
+    isLoading: true,
+    mode: 'bank',
+    isReviewMode: false,
+    bankId: '',
+    bank: null,
+    questions: [],
+    currentIndex: 0,
+    currentQuestion: null,
+    progress: 0,
+    progressText: '',
+    userAnswer: '',
+    selectedOption: '',
+    selectedOptions: [],
+    submitted: false,
+    result: null,
+    favorite: false,
+    startedAt: 0,
+    correctCount: 0,
+    wrongCount: 0,
+    showQuestionSheet: false,
+    questionSheetItems: []
+  },
+
+  onLoad(options) {
+    storage.initStorage()
+    this.questionStateMap = {}
+    this.quizStartedAt = Date.now()
+    const quizOptions = options || {}
+
+    if (storage.isLoggedIn() && quizOptions.bankId) {
+      bankCloudService.getQuestionsByBank(quizOptions.bankId).finally(function () {
+        this.initQuiz(quizOptions)
+      }.bind(this))
+      return
+    }
+
+    if (storage.isLoggedIn() && (quizOptions.mode === 'wrong' || quizOptions.mode === 'favorite')) {
+      const ids = quizOptions.mode === 'wrong' ? getQuestionIdsFromWrongBook() : getFavoriteQuestionIds()
+      bankCloudService.getQuestionByIds(ids).finally(function () {
+        this.initQuiz(quizOptions)
+      }.bind(this))
+      return
+    }
+
+    this.initQuiz(quizOptions)
+  },
+
+  initQuiz(options) {
+    const mode = options.mode || 'bank'
+    let questions = []
+    let bank = null
+    const latestSummary = storage.get('LATEST_QUIZ_SUMMARY', null)
+
+    if (mode === 'review') {
+      const reviewItems = latestSummary && Array.isArray(latestSummary.reviewItems)
+        ? latestSummary.reviewItems
+        : []
+      const questionIds = reviewItems.map(function (item) {
+        return item.questionId
+      })
+      questions = storage.getQuestions().filter(function (question) {
+        return questionIds.indexOf(question.id) > -1
+      }).sort(function (left, right) {
+        return questionIds.indexOf(left.id) - questionIds.indexOf(right.id)
+      })
+      bank = {
+        id: latestSummary && latestSummary.bankId ? latestSummary.bankId : 'review',
+        name: latestSummary && latestSummary.bankName ? latestSummary.bankName : '错题回看'
+      }
+    } else if (mode === 'wrong') {
+      const ids = getQuestionIdsFromWrongBook()
+      questions = storage.getQuestions().filter(function (question) {
+        return ids.indexOf(question.id) > -1
+      })
+      bank = {
+        id: 'wrong',
+        name: '错题复习'
+      }
+    } else if (mode === 'favorite') {
+      const ids = getFavoriteQuestionIds()
+      questions = storage.getQuestions().filter(function (question) {
+        return ids.indexOf(question.id) > -1
+      })
+      bank = {
+        id: 'favorite',
+        name: '收藏复刷'
+      }
+    } else {
+      bank = storage.getBankById(options.bankId)
+      questions = storage.getQuestionsByBankId(options.bankId)
+    }
+
+    const quizQuestions = questions.map(normalizeQuestionForQuiz)
+    this.questionStateMap = {}
+    this.quizStartedAt = Date.now()
+
+    quizQuestions.forEach(function (question) {
+      this.questionStateMap[question.id] = getInitialAnswerState()
+    }, this)
+
+    if (mode === 'review' && latestSummary && Array.isArray(latestSummary.reviewItems)) {
+      latestSummary.reviewItems.forEach(function (item) {
+        const question = quizQuestions.find(function (quizQuestion) {
+          return quizQuestion.id === item.questionId
+        })
+
+        if (!question) {
+          return
+        }
+
+        const userAnswer = item.userAnswer || ''
+        const state = getInitialAnswerState()
+        state.userAnswer = userAnswer
+        state.selectedOption = (
+          question.type === questionUtil.QUESTION_TYPES.SINGLE ||
+          question.type === questionUtil.QUESTION_TYPES.JUDGE
+        ) ? trim(userAnswer) : ''
+        state.selectedOptions = question.type === questionUtil.QUESTION_TYPES.MULTIPLE
+          ? extractOptionLetters(userAnswer)
+          : []
+        state.submitted = true
+        state.startedAt = item.answeredAt || latestSummary.createdAt || Date.now()
+        state.result = buildReviewResult(question, userAnswer, !!item.isAnswered)
+        this.questionStateMap[question.id] = state
+      }, this)
+    }
+
+    this.setData({
+      isLoading: false,
+      mode: mode,
+      isReviewMode: mode === 'review',
+      bankId: bank ? bank.id : '',
+      bank: bank,
+      questions: quizQuestions,
+      currentIndex: 0,
+      currentQuestion: null,
+      progress: 0,
+      progressText: '',
+      userAnswer: '',
+      selectedOption: '',
+      selectedOptions: [],
+      submitted: false,
+      result: null,
+      favorite: false,
+      startedAt: Date.now(),
+      correctCount: 0,
+      wrongCount: 0,
+      showQuestionSheet: false,
+      questionSheetItems: []
+    }, function () {
+      if (quizQuestions.length) {
+        this.switchQuestion(0)
+      }
+    }.bind(this))
+  },
+
+  getQuestionState(question) {
+    if (!question) {
+      return getInitialAnswerState()
+    }
+
+    if (!this.questionStateMap[question.id]) {
+      this.questionStateMap[question.id] = getInitialAnswerState()
+    }
+
+    return this.questionStateMap[question.id]
+  },
+
+  saveQuestionState(question, patch) {
+    const current = this.getQuestionState(question)
+    this.questionStateMap[question.id] = Object.assign({}, current, patch)
+    return this.questionStateMap[question.id]
+  },
+
+  buildQuestionSheetItems(activeIndex) {
+    return this.data.questions.map(function (question, index) {
+      const state = this.getQuestionState(question)
+      const answered = hasAnswered(question, state)
+      const submitted = !!state.submitted
+      const result = state.result || null
+      let status = 'default'
+
+      if (index === activeIndex) {
+        status = 'current'
+      } else if (submitted && result && result.canJudge) {
+        status = result.isCorrect ? 'correct' : 'wrong'
+      } else if (answered) {
+        status = 'answered'
+      }
+
+      return {
+        id: question.id,
+        index: index,
+        number: index + 1,
+        favorite: storage.isFavorite(question.id),
+        status: status
+      }
+    }, this)
+  },
+
+  syncStats() {
+    const states = Object.keys(this.questionStateMap).map(function (key) {
+      return this.questionStateMap[key]
+    }, this)
+
+    const correctCount = states.filter(function (item) {
+      return item.submitted && item.result && item.result.canJudge && item.result.isCorrect
+    }).length
+
+    const wrongCount = states.filter(function (item) {
+      return item.submitted && item.result && item.result.canJudge && !item.result.isCorrect
+    }).length
+
+    this.setData({
+      correctCount: correctCount,
+      wrongCount: wrongCount
+    })
+  },
+
+  switchQuestion(index) {
+    const question = this.data.questions[index]
+
+    if (!question) {
+      return
+    }
+
+    const state = this.getQuestionState(question)
+
+    if (!state.startedAt) {
+      state.startedAt = Date.now()
+      this.questionStateMap[question.id] = state
+    }
+
+    this.setData({
+      currentIndex: index,
+      currentQuestion: withOptionState(question, state),
+      progress: this.data.questions.length ? Math.round(((index + 1) / this.data.questions.length) * 100) : 0,
+      progressText: (index + 1) + ' / ' + this.data.questions.length,
+      userAnswer: state.userAnswer,
+      selectedOption: state.selectedOption,
+      selectedOptions: state.selectedOptions.slice(),
+      submitted: !!state.submitted,
+      result: state.result || null,
+      favorite: storage.isFavorite(question.id),
+      startedAt: state.startedAt,
+      questionSheetItems: this.buildQuestionSheetItems(index)
+    })
+  },
+
+  applyCurrentState(patch) {
+    const question = this.data.currentQuestion
+
+    if (!question) {
+      return
+    }
+
+    const nextState = this.saveQuestionState(question, patch)
+
+    this.setData({
+      userAnswer: nextState.userAnswer,
+      selectedOption: nextState.selectedOption,
+      selectedOptions: nextState.selectedOptions.slice(),
+      submitted: !!nextState.submitted,
+      result: nextState.result || null,
+      currentQuestion: withOptionState(question, nextState),
+      questionSheetItems: this.buildQuestionSheetItems(this.data.currentIndex)
+    })
+
+    this.syncStats()
+  },
+
+  selectOption(event) {
+    if (this.data.submitted) {
+      return
+    }
+
+    const question = this.data.currentQuestion
+    const value = event.currentTarget.dataset.value
+
+    if (!question) {
+      return
+    }
+
+    if (getQuestionType(question) === questionUtil.QUESTION_TYPES.MULTIPLE) {
+      const selectedOptions = this.data.selectedOptions.slice()
+      const index = selectedOptions.indexOf(value)
+
+      if (index > -1) {
+        selectedOptions.splice(index, 1)
+      } else {
+        selectedOptions.push(value)
+      }
+
+      selectedOptions.sort()
+
+      this.applyCurrentState({
+        selectedOptions: selectedOptions,
+        userAnswer: selectedOptions.join('�?)
+      })
+      return
+    }
+
+    this.applyCurrentState({
+      selectedOption: value,
+      userAnswer: value
+    })
+  },
+
+  onAnswerInput(event) {
+    this.applyCurrentState({
+      userAnswer: event.detail.value
+    })
+  },
+
+  toggleFavorite() {
+    if (!this.data.currentQuestion) {
+      return
+    }
+
+    const favorite = storage.toggleFavorite(this.data.currentQuestion.id)
+    this.setData({
+      favorite: favorite,
+      questionSheetItems: this.buildQuestionSheetItems(this.data.currentIndex)
+    })
+
+    wx.showToast({
+      title: favorite ? '已收�? : '已取消收�?,
+      icon: 'none'
+    })
+  },
+
+  openQuestionSheet() {
+    this.setData({
+      showQuestionSheet: true,
+      questionSheetItems: this.buildQuestionSheetItems(this.data.currentIndex)
+    })
+  },
+
+  closeQuestionSheet() {
+    this.setData({
+      showQuestionSheet: false
+    })
+  },
+
+  jumpToQuestion(event) {
+    const index = Number(event.currentTarget.dataset.index)
+
+    this.closeQuestionSheet()
+    this.switchQuestion(index)
+  },
+
+  buildQuizSummary() {
+    const questionList = this.data.questions || []
+    const states = questionList.map(function (question, index) {
+      return {
+        question: question,
+        index: index,
+        state: this.getQuestionState(question)
+      }
+    }, this)
+    const answeredItems = states.filter(function (item) {
+      return item.state.submitted && item.state.result && item.state.result.canJudge
+    })
+    const correctItems = answeredItems.filter(function (item) {
+      return item.state.result.isCorrect
+    })
+    const wrongItems = answeredItems.filter(function (item) {
+      return !item.state.result.isCorrect
+    })
+    const unansweredItems = states.filter(function (item) {
+      return !item.state.submitted
+    })
+    const durationSeconds = Math.max(1, Math.round((Date.now() - this.quizStartedAt) / 1000))
+    const answeredCount = answeredItems.length
+    const correctCount = correctItems.length
+
+    return {
+      id: storage.createId('quiz_summary'),
+      mode: this.data.mode,
+      bankId: this.data.bankId,
+      bankName: this.data.bank ? this.data.bank.name : '',
+      total: questionList.length,
+      answeredCount: answeredCount,
+      correctCount: correctCount,
+      wrongCount: wrongItems.length,
+      unansweredCount: unansweredItems.length,
+      accuracy: answeredCount ? Math.round((correctCount / answeredCount) * 100) : 0,
+      durationSeconds: durationSeconds,
+      durationText: formatDuration(durationSeconds),
+      wrongQuestionNumbers: wrongItems.map(function (item) {
+        return item.index + 1
+      }),
+      reviewItems: states.filter(function (item) {
+        return !item.state.submitted || (item.state.result && item.state.result.canJudge && !item.state.result.isCorrect)
+      }).map(function (item) {
+        return {
+          questionId: item.question.id,
+          questionNumber: item.index + 1,
+          userAnswer: questionUtil.formatUserAnswerForStorage(getAnswerPayload(item.question, item.state)),
+          isAnswered: hasAnswered(item.question, item.state),
+          answeredAt: item.state.startedAt || Date.now()
+        }
+      }),
+      createdAt: Date.now()
+    }
+  },
+
+  submitCurrentSession() {
+    const summary = this.buildQuizSummary()
+
+    storage.set('LATEST_QUIZ_SUMMARY', summary)
+    wx.navigateTo({
+      url: '/pages/quiz-result/index'
+    })
+  },
+
+  confirmSubmitCurrent() {
+    wx.showModal({
+      title: '提交本次练习',
+      content: '提交后会结束本次作答，未提交的题目将按未答处理�?,
+      confirmText: '确认提交',
+      cancelText: '继续作答',
+      success: function (res) {
+        if (!res.confirm) {
+          return
+        }
+
+        this.closeQuestionSheet()
+        this.submitCurrentSession()
+      }.bind(this)
+    })
+  },
+
+  prevQuestion() {
+    if (this.data.currentIndex <= 0) {
+      wx.showToast({
+        title: '已经是第一题了',
+        icon: 'none'
+      })
+      return
+    }
+
+    this.switchQuestion(this.data.currentIndex - 1)
+  },
+
+  nextQuestion() {
+    const nextIndex = this.data.currentIndex + 1
+
+    if (nextIndex >= this.data.questions.length) {
+      if (this.data.isReviewMode) {
+        wx.navigateBack({
+          delta: 1
+        })
+        return
+      }
+
+      this.submitCurrentSession()
+      return
+    }
+
+    this.switchQuestion(nextIndex)
+  },
+
+  submitAnswer() {
+    if (this.data.isReviewMode) {
+      return
+    }
+
+    const question = this.data.currentQuestion
+
+    if (!question) {
+      return
+    }
+
+    const state = this.getQuestionState(question)
+
+    if (state.submitted) {
+      return
+    }
+
+    if (!hasAnswered(question, state) && getQuestionType(question) !== questionUtil.QUESTION_TYPES.ESSAY) {
+      wx.showToast({
+        title: '请先作答',
+        icon: 'none'
+      })
+      return
+    }
+
+    const answerPayload = getAnswerPayload(question, state)
+    const result = questionUtil.judgeAnswer(question, answerPayload)
+    const duration = Math.max(1, Math.round((Date.now() - (state.startedAt || Date.now())) / 1000))
+    const isCorrect = result.canJudge ? result.isCorrect : false
+    const storedUserAnswer = questionUtil.formatUserAnswerForStorage(answerPayload)
+
+    storage.addStudyRecord({
+      questionId: question.id,
+      bankId: question.bankId,
+      userAnswer: storedUserAnswer,
+      isCorrect: isCorrect,
+      duration: duration,
+      answeredAt: Date.now()
+    })
+
+    if (this.data.mode === 'bank' && this.data.bankId) {
+      storage.recordRecentPracticeBank(this.data.bankId)
+    }
+
+    if (result.canJudge && result.isCorrect) {
+      storage.removeWrongQuestion(question.id)
+    }
+
+    if (result.canJudge && !result.isCorrect) {
+      storage.addWrongQuestion({
+        questionId: question.id,
+        bankId: question.bankId,
+        userAnswer: storedUserAnswer,
+        answer: result.correctAnswer
+      })
+    }
+
+    this.applyCurrentState({
+      submitted: true,
+      result: result
+    })
+  },
+
+  finishQuiz() {
+    if (this.data.isReviewMode) {
+      wx.navigateBack({
+        delta: 1
+      })
+      return
+    }
+
+    this.submitCurrentSession()
+  },
+
+  goUpload() {
+    wx.navigateTo({
+      url: '/pages/upload/index'
+    })
+  }
+})
+

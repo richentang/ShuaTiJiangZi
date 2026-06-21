@@ -1,0 +1,9 @@
+{
+  "name": "importQuestions",
+  "version": "1.0.0",
+  "description": "Cloud function for importing bank questions",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

@@ -29,7 +29,7 @@ Page({
 
   reviewWrongQuestions() {
     wx.navigateTo({
-      url: '/pages/quiz/index?mode=wrong'
+      url: '/pages/quiz/index?mode=review'
     })
   },
 

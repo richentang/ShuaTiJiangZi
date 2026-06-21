@@ -1,0 +1,9 @@
+{
+  "name": "saveBank",
+  "version": "1.0.0",
+  "description": "Cloud function for saving a question bank",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

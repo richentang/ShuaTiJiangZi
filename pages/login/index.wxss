@@ -63,13 +63,61 @@
   text-align: center;
 }
 
+.profile-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24rpx;
+  margin-top: 40rpx;
+}
+
+.avatar-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 160rpx;
+  height: 160rpx;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #E8F0FF 0%, #DCE8FF 100%);
+  overflow: hidden;
+}
+
+.avatar-picker::after {
+  border: none;
+}
+
+.avatar-preview {
+  width: 100%;
+  height: 100%;
+}
+
+.avatar-placeholder {
+  color: #2563EB;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.nickname-input {
+  width: 100%;
+  height: 92rpx;
+  padding: 0 28rpx;
+  border: 2rpx solid #D8E2F0;
+  border-radius: 24rpx;
+  background: #FFFFFF;
+  color: var(--app-text);
+  font-size: 28rpx;
+  box-sizing: border-box;
+}
+
 .wechat-btn {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
   height: 96rpx;
-  margin-top: 52rpx;
+  margin-top: 40rpx;
   border-radius: 24rpx;
   background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
   color: #FFFFFF;

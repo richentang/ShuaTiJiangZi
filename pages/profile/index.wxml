@@ -6,11 +6,11 @@
     </view>
 
     <view class="profile-main">
-      <view class="profile-title">{{isLoggedIn ? userInfo.nickName : '立即登录，开启学习'}}</view>
-      <view class="profile-desc">{{isLoggedIn ? '已完成微信账号快捷登录，当前设备会保存你的登录状态。' : '接入微信账号快捷登录后，可展示你的头像昵称并保持本地登录状态。'}}</view>
+      <view class="profile-title">{{isLoggedIn ? userInfo.nickName : '立即登录，开启你的学习账号'}}</view>
+      <view class="profile-desc">{{isLoggedIn ? '当前已接入微信云登录，你的身份会基于 openid 保持稳定。' : '登录后会在云数据库创建你的用户档案，后续可同步题库、错题和学习记录。'}}</view>
     </view>
 
-    <button wx:if="{{isLoggedIn}}" class="hero-action ghost-btn" bindtap="logout">退出</button>
+    <button wx:if="{{isLoggedIn}}" class="hero-action ghost-btn" bindtap="logout">退出登录</button>
     <button wx:else class="hero-action primary-btn" bindtap="goLogin">微信登录</button>
   </view>
 
@@ -27,7 +27,7 @@
       </view>
       <view class="app-card stat-item">
         <view class="strong-number">{{stats.accuracy}}</view>
-        <view class="muted-text">正确率%</view>
+        <view class="muted-text">正确率</view>
       </view>
       <view class="app-card stat-item">
         <view class="strong-number">{{stats.todayMinutes}}</view>
@@ -73,10 +73,10 @@
     <view class="app-card local-card">
       <view class="local-row">
         <view>
-          <view class="local-title">Storage 本地模式</view>
-          <view class="muted-text">当前登录态和学习数据都保存在本地；如果后续你要接后端，我可以再帮你接真正的微信鉴权。</view>
+          <view class="local-title">云身份 + 本地学习数据</view>
+          <view class="muted-text">当前用户身份已经切到云开发，题库和练习记录暂时仍保存在本地，下一阶段可以继续迁到云端。</view>
         </view>
-        <view class="pill">MVP</view>
+        <view class="pill">Phase 2</view>
       </view>
       <view class="local-grid">
         <view class="local-chip">记录 {{stats.recordCount}}</view>

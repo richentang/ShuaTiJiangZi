@@ -1,0 +1,9 @@
+{
+  "name": "getQuestionsByBank",
+  "version": "1.0.0",
+  "description": "Cloud function for reading questions by bank",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}
