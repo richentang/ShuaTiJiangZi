@@ -59,7 +59,9 @@
   </scroll-view>
 
   <view class="bottom-bar">
-    <button class="upload-btn" bindtap="confirmImport">立即上传</button>
+    <button class="upload-btn {{importing ? 'uploading' : ''}}" disabled="{{importing}}" bindtap="confirmImport">
+      {{importing ? '上传中...' : '立即上传'}}
+    </button>
   </view>
 
   <van-popup show="{{showEditor}}" round position="bottom" custom-style="background: transparent;" bind:close="closeEditor">

@@ -47,6 +47,19 @@ function mergeLocalBanksAndQuestions(banks, questions) {
   return setLocalBanksAndQuestions(mergedBanks, mergedQuestions)
 }
 
+function mergeSystemBanks(systemBanks) {
+  const incomingBanks = systemBanks || []
+  const existingBanks = storage.getBanks()
+  const existingQuestions = storage.getQuestions()
+  const nextBanks = existingBanks.filter(function (bank) {
+    return bank.sourceType !== 'system' && !incomingBanks.some(function (item) {
+      return item.id === bank.id
+    })
+  }).concat(incomingBanks)
+
+  return setLocalBanksAndQuestions(nextBanks, existingQuestions)
+}
+
 function getBanks() {
   return cloudService.callFunction('getBanks').then(function (res) {
     const result = res && res.result ? res.result : null
@@ -72,7 +85,11 @@ function getBanks() {
 
 function getSystemBanks() {
   return cloudService.callFunction('getSystemBanks').then(function (res) {
-    return res && res.result ? res.result : null
+    const result = res && res.result ? res.result : null
+    if (result && result.banks) {
+      mergeSystemBanks(result.banks)
+    }
+    return result
   })
 }
 

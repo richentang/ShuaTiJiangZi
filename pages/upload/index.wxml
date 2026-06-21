@@ -3,7 +3,7 @@
     <button class="back-btn" bindtap="goBack">
       <van-icon name="arrow-left" size="38rpx" />
     </button>
-    <view class="nav-title">导入题库</view>
+    <view class="nav-title">上传题目</view>
     <view class="nav-placeholder"></view>
   </view>
 
@@ -32,19 +32,19 @@
       <view class="template-grid">
         <view class="template-card" bindtap="downloadWordTemplate">
           <view class="template-icon word">W</view>
-          <view class="template-text">填入 Word 示例</view>
+          <view class="template-text">Word 导入模板</view>
         </view>
         <view class="template-card" bindtap="downloadExcelTemplate">
           <view class="template-icon excel">X</view>
-          <view class="template-text">查看支持说明</view>
+          <view class="template-text">Excel 导入模板</view>
         </view>
         <view class="template-card" bindtap="downloadTxtTemplate">
           <view class="template-icon text">T</view>
-          <view class="template-text">填入 TXT 示例</view>
+          <view class="template-text">TXT 导入模板</view>
         </view>
-        <view class="template-card" bindtap="importPdfDocument">
+        <view class="template-card" bindtap="downloadPdfTemplate">
           <view class="template-icon pdf">P</view>
-          <view class="template-text">重新选择文档</view>
+          <view class="template-text">PDF 导入模板</view>
         </view>
       </view>
     </view>

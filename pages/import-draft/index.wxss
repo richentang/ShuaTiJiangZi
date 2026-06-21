@@ -210,6 +210,12 @@
   font-weight: 900;
 }
 
+.upload-btn.uploading,
+.upload-btn[disabled] {
+  color: rgba(255, 255, 255, 0.86);
+  background: #8BC6FF;
+}
+
 .editor-panel {
   height: 84vh;
   border-radius: 28rpx 28rpx 0 0;

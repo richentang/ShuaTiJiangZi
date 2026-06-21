@@ -95,14 +95,17 @@ Page({
       })
     }
 
-    const questions = storage.getQuestions()
-    const banks = buildBanksWithQuestionCount(storage.getBanks(), questions)
+    return bankCloudService.getSystemBanks().catch(function () {
+      return null
+    }).finally(function () {
+      const questions = storage.getQuestions()
+      const banks = buildBanksWithQuestionCount(storage.getBanks(), questions)
 
-    this.setData({
-      allBanks: banks
+      page.setData({
+        allBanks: banks
+      })
+      page.applyFilters()
     })
-    this.applyFilters()
-    return Promise.resolve()
   },
 
   getBanksForActiveTab() {

@@ -267,7 +267,8 @@ Page({
     activeTab: 'all',
     showEditor: false,
     editor: null,
-    typeOptions: TYPE_OPTIONS
+    typeOptions: TYPE_OPTIONS,
+    importing: false
   },
 
   onShow() {
@@ -652,6 +653,10 @@ Page({
   },
 
   confirmImport() {
+    if (this.data.importing) {
+      return
+    }
+
     if (!this.data.questions.length) {
       wx.showToast({
         title: '没有可上传的题目',
@@ -659,6 +664,10 @@ Page({
       })
       return
     }
+
+    this.setData({
+      importing: true
+    })
 
     const bankName = String(this.data.bankName || '').trim() || '导入题库'
     const targetBankId = this.data.targetBankId || ''
@@ -690,6 +699,12 @@ Page({
       })
     }
 
+    const finishFail = () => {
+      this.setData({
+        importing: false
+      })
+    }
+
     if (storage.isLoggedIn()) {
       bankCloudService.importQuestions({
         bankId: targetBankId,
@@ -705,6 +720,7 @@ Page({
         finishSuccess()
       }).catch(function (error) {
         console.error('导入题库失败', error)
+        finishFail()
         wx.showToast({
           title: '导入失败，请重试',
           icon: 'none'

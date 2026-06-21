@@ -23,6 +23,41 @@ const SAMPLE_TEXT = [
   '答案：一个页面通常由 WXML、WXSS、JS、JSON 四类文件组成，分别负责结构、样式、逻辑和页面配置。'
 ].join('\n')
 
+const TEMPLATE_MAP = {
+  word: {
+    assetPath: '/assets/templates/word-template.docx',
+    cloudPath: 'templates/word-template.docx',
+    cloudFileID: 'cloud://shuatijiang-d5g3g0jyd592a4d6d.7368-shuatijiang-d5g3g0jyd592a4d6d-1445480169/templates/word-template.docx',
+    fileName: 'Word导入模板.docx',
+    fileType: 'docx',
+    successText: 'Word 模板已准备好'
+  },
+  excel: {
+    assetPath: '/assets/templates/excel-template.xlsx',
+    cloudPath: 'templates/excel-template.xlsx',
+    cloudFileID: 'cloud://shuatijiang-d5g3g0jyd592a4d6d.7368-shuatijiang-d5g3g0jyd592a4d6d-1445480169/templates/excel-template.xlsx',
+    fileName: 'Excel导入模板.xlsx',
+    fileType: 'xlsx',
+    successText: 'Excel 模板已准备好'
+  },
+  txt: {
+    assetPath: '/assets/templates/txt-template.txt',
+    cloudPath: 'templates/txt-template.txt',
+    cloudFileID: 'cloud://shuatijiang-d5g3g0jyd592a4d6d.7368-shuatijiang-d5g3g0jyd592a4d6d-1445480169/templates/txt-template.txt',
+    fileName: 'TXT导入模板.txt',
+    fileType: 'txt',
+    successText: 'TXT 模板已准备好'
+  },
+  pdf: {
+    assetPath: '/assets/templates/pdf-template.pdf',
+    cloudPath: 'templates/pdf-template.pdf',
+    cloudFileID: 'cloud://shuatijiang-d5g3g0jyd592a4d6d.7368-shuatijiang-d5g3g0jyd592a4d6d-1445480169/templates/pdf-template.pdf',
+    fileName: 'PDF导入模板.pdf',
+    fileType: 'pdf',
+    successText: 'PDF 模板已准备好'
+  }
+}
+
 function stripExt(fileName) {
   return String(fileName || '导入题库').replace(/\.[^.]+$/, '')
 }
@@ -49,6 +84,146 @@ function buildDraftPayload(page, parsed) {
     }),
     createdAt: Date.now()
   }
+}
+
+function getReadableAssetPaths(assetPath) {
+  const normalizedPath = String(assetPath || '').replace(/^\/+/, '')
+  return [
+    `/${normalizedPath}`,
+    normalizedPath
+  ]
+}
+
+function readPackagedFile(template, encoding) {
+  return new Promise(function (resolve, reject) {
+    const fs = wx.getFileSystemManager()
+    const assetPaths = getReadableAssetPaths(template.assetPath)
+    let index = 0
+
+    function tryRead() {
+      fs.readFile({
+        filePath: assetPaths[index],
+        encoding,
+        success: function (readRes) {
+          resolve(readRes.data)
+        },
+        fail: function (error) {
+          index += 1
+          if (index < assetPaths.length) {
+            tryRead()
+            return
+          }
+          reject(error)
+        }
+      })
+    }
+
+    tryRead()
+  })
+}
+
+function decodeTextBuffer(buffer) {
+  const utf8Text = decodeURIComponent(escape(String.fromCharCode.apply(null, new Uint8Array(buffer))))
+  if (utf8Text.indexOf('�') > -1 || /[锟斤拷]{2,}/.test(utf8Text)) {
+    throw new Error('TXT template is not UTF-8')
+  }
+  return utf8Text
+}
+
+function readTextFile(filePath) {
+  return new Promise(function (resolve, reject) {
+    wx.getFileSystemManager().readFile({
+      filePath,
+      success: function (res) {
+        try {
+          resolve(decodeTextBuffer(res.data))
+        } catch (error) {
+          reject(error)
+        }
+      },
+      fail: reject
+    })
+  })
+}
+
+function ensureTemplateFile(template) {
+  return readPackagedFile(template).then(function (data) {
+    return new Promise(function (resolve, reject) {
+      const fs = wx.getFileSystemManager()
+      const targetPath = `${wx.env.USER_DATA_PATH}/${template.fileName}`
+
+      fs.writeFile({
+        filePath: targetPath,
+        data,
+        success: function () {
+          resolve(targetPath)
+        },
+        fail: reject
+      })
+    })
+  })
+}
+
+function downloadCloudTemplate(template) {
+  return new Promise(function (resolve, reject) {
+    if (!wx.cloud || !template.cloudFileID) {
+      reject(new Error('cloud unavailable'))
+      return
+    }
+
+    wx.cloud.downloadFile({
+      fileID: template.cloudFileID,
+      success: function (res) {
+        resolve(res.tempFilePath)
+      },
+      fail: reject
+    })
+  })
+}
+
+function saveOrOpenTemplate(template) {
+  return downloadCloudTemplate(template).catch(function () {
+    return ensureTemplateFile(template)
+  }).then(function (filePath) {
+    return new Promise(function (resolve, reject) {
+      if (typeof wx.saveFileToDisk === 'function') {
+        wx.saveFileToDisk({
+          filePath,
+          success: function () {
+            resolve({
+              mode: 'saved'
+            })
+          },
+          fail: function () {
+            wx.openDocument({
+              filePath,
+              fileType: template.fileType,
+              showMenu: true,
+              success: function () {
+                resolve({
+                  mode: 'opened'
+                })
+              },
+              fail: reject
+            })
+          }
+        })
+        return
+      }
+
+      wx.openDocument({
+        filePath,
+        fileType: template.fileType,
+        showMenu: true,
+        success: function () {
+          resolve({
+            mode: 'opened'
+          })
+        },
+        fail: reject
+      })
+    })
+  })
 }
 
 Page({
@@ -149,32 +324,94 @@ Page({
 
   onToggleAi() {
     wx.showToast({
-      title: '当前先使用模板导入',
+      title: '当前优先使用模板导入',
       icon: 'none'
+    })
+  },
+
+  downloadTemplate(type) {
+    const template = TEMPLATE_MAP[type]
+    if (!template) {
+      wx.showToast({
+        title: '模板不存在',
+        icon: 'none'
+      })
+      return
+    }
+
+    if (type === 'txt') {
+      wx.showLoading({
+        title: '准备模板中'
+      })
+
+      downloadCloudTemplate(template).then(function (filePath) {
+        return readTextFile(filePath)
+      }).catch(function () {
+        return readPackagedFile(template, 'utf8')
+      }).then((text) => {
+        wx.hideLoading()
+        this.setData({
+          importText: text,
+          suggestedBankName: 'TXT导入模板'
+        })
+        wx.setClipboardData({
+          data: text,
+          success: function () {
+            wx.showToast({
+              title: 'TXT 模板已复制',
+              icon: 'none'
+            })
+          }
+        })
+      }).catch(function () {
+        wx.hideLoading()
+        wx.showModal({
+          title: '模板读取失败',
+          content: '暂时无法读取 TXT 模板文件，请重新编译小程序后再试。',
+          showCancel: false
+        })
+      })
+      return
+    }
+
+    wx.showLoading({
+      title: '准备模板中'
+    })
+
+    saveOrOpenTemplate(template).then(function (result) {
+      wx.hideLoading()
+      wx.showToast({
+        title: result.mode === 'saved' ? '模板已下载' : template.successText,
+        icon: 'none'
+      })
+    }).catch(function () {
+      wx.hideLoading()
+      wx.showModal({
+        title: '模板下载失败',
+        content: '暂时无法打开模板文件，请检查当前微信基础库是否支持文档打开能力。',
+        showCancel: false
+      })
     })
   },
 
   downloadWordTemplate() {
-    this.fillSample()
-    wx.showToast({
-      title: '已填入 Word 示例',
-      icon: 'none'
-    })
+    this.downloadTemplate('word')
   },
 
   downloadExcelTemplate() {
-    wx.showToast({
-      title: '已支持 Excel .xlsx 导入',
-      icon: 'none'
-    })
+    this.downloadTemplate('excel')
   },
 
   downloadTxtTemplate() {
-    this.fillSample()
-    wx.showToast({
-      title: '已填入 TXT 示例',
-      icon: 'none'
+    wx.showModal({
+      title: 'TXT 导入模板',
+      content: '与Word模板规则一致即可',
+      showCancel: false
     })
+  },
+
+  downloadPdfTemplate() {
+    this.downloadTemplate('pdf')
   },
 
   importPdfDocument() {

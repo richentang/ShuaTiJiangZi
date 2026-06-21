@@ -68,22 +68,4 @@
     </view>
   </view>
 
-  <view class="section">
-    <view class="section-title stat-title">本地数据</view>
-    <view class="app-card local-card">
-      <view class="local-row">
-        <view>
-          <view class="local-title">云身份 + 本地学习数据</view>
-          <view class="muted-text">当前用户身份已经切到云开发，题库和练习记录暂时仍保存在本地，下一阶段可以继续迁到云端。</view>
-        </view>
-        <view class="pill">Phase 2</view>
-      </view>
-      <view class="local-grid">
-        <view class="local-chip">记录 {{stats.recordCount}}</view>
-        <view class="local-chip">错题 {{stats.wrongCount}}</view>
-        <view class="local-chip">收藏 {{stats.favoriteCount}}</view>
-      </view>
-      <button class="danger-btn clear-btn" bindtap="clearLocalData">清空本地数据</button>
-    </view>
-  </view>
 </view>
