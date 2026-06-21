@@ -1,6 +1,9 @@
 {
   "navigationBarTitleText": "复习",
   "enablePullDownRefresh": true,
-  "backgroundColor": "#F6F7FB",
-  "usingComponents": {}
+  "navigationStyle": "custom",
+  "backgroundColor": "#FFF9ED",
+  "usingComponents": {
+    "van-icon": "/miniprogram_npm/@vant/weapp/icon/index"
+  }
 }

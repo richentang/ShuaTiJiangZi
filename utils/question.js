@@ -184,6 +184,56 @@ function formatAnswerForDisplay(question) {
   return trim(answer)
 }
 
+function buildOptionAnswerMap(question) {
+  const optionList = decorateQuestion(question).optionList || []
+
+  return optionList.reduce(function (result, option) {
+    const key = trim(option.key).toUpperCase()
+    const text = trim(option.text)
+
+    if (key && text) {
+      result[key] = key + '. ' + text
+    }
+
+    return result
+  }, {})
+}
+
+function formatAnswerWithOptions(question, answerOverride) {
+  if (!question) {
+    return ''
+  }
+
+  const answer = answerOverride === undefined ? question.answer : answerOverride
+
+  if (question.type === QUESTION_TYPES.JUDGE) {
+    return normalizeJudgeAnswer(answer) || formatAnswerForDisplay(Object.assign({}, question, {
+      answer: answer
+    }))
+  }
+
+  if (question.type !== QUESTION_TYPES.SINGLE && question.type !== QUESTION_TYPES.MULTIPLE) {
+    return formatAnswerForDisplay(Object.assign({}, question, {
+      answer: answer
+    }))
+  }
+
+  const optionAnswerMap = buildOptionAnswerMap(question)
+  const letters = Array.isArray(answer)
+    ? answer.map(normalizeOptionAnswer).filter(Boolean)
+    : extractOptionLetters(answer)
+
+  if (!letters.length) {
+    return formatAnswerForDisplay(Object.assign({}, question, {
+      answer: answer
+    }))
+  }
+
+  return letters.map(function (letter) {
+    return optionAnswerMap[letter] || letter
+  }).join('；')
+}
+
 function formatUserAnswerForStorage(userAnswer) {
   if (Array.isArray(userAnswer)) {
     return userAnswer.join('、')
@@ -1521,5 +1571,6 @@ module.exports = {
   decorateQuestion: decorateQuestion,
   isValidQuestion: isValidQuestion,
   formatAnswerForDisplay: formatAnswerForDisplay,
+  formatAnswerWithOptions: formatAnswerWithOptions,
   formatUserAnswerForStorage: formatUserAnswerForStorage
 }

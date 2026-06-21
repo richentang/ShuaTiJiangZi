@@ -1,50 +1,59 @@
-<view class="app-page review-page">
-  <view class="page-hero">
-    <view class="page-title">收藏夹</view>
-  </view>
-
-  <view class="app-card hero-card review-summary">
-    <view>
-      <view class="summary-label">待复习</view>
-      <view class="summary-number">{{stats.total}}</view>
-      <view class="summary-desc">选择 {{stats.single}} · 填空 {{stats.fill}} · 简答 {{stats.essay}}</view>
-    </view>
-    <button class="summary-btn" bindtap="startPractice">开始复习</button>
-  </view>
-
-  <view wx:if="{{favoriteItems.length == 0}}" class="app-card empty-review">
-    <view class="empty-visual">
-      <van-icon name="star-o" size="76rpx" />
-    </view>
-    <view class="empty-title">暂时还没有收藏题</view>
-    <view class="muted-text">做题时点击收藏，题目就会出现在这里。</view>
-    <button class="primary-btn empty-btn" bindtap="goUpload">去开始刷题</button>
-  </view>
-
-  <view wx:else class="wrong-list">
-    <view class="section-head list-head">
-      <view class="section-title">收藏列表</view>
-      <view class="tiny-text">点击开始复习统一练习</view>
-    </view>
-
-    <view wx:for="{{favoriteItems}}" wx:key="id" class="app-card wrong-card">
-      <view class="wrong-top">
-        <view class="pill">{{item.typeText}}</view>
-        <view class="tiny-text">{{item.updatedText}}</view>
+<view class="review-shell">
+  <view class="review-nav" style="height: {{navHeight}}px;">
+    <view class="review-nav-inner" style="top: {{navTop}}px;">
+      <view class="nav-back" bindtap="goBack">
+        <van-icon name="arrow-left" size="36rpx" color="#7D1017" />
       </view>
-      <view class="wrong-title">{{index + 1}}. {{item.title}}</view>
-      <view class="wrong-bank">{{item.bankName}}</view>
-      <view class="answer-row favorite-answer-row">
-        <view class="answer-block">
+      <view class="nav-title">收藏夹</view>
+    </view>
+  </view>
+
+  <view class="review-content">
+    <view class="review-page-title">收藏夹</view>
+
+    <view class="review-summary-card">
+      <view class="summary-main">
+        <view class="summary-label">待复习</view>
+        <view class="summary-number">{{stats.total}}</view>
+        <view class="summary-desc">选择 {{stats.single}} · 填空 {{stats.fill}} · 简答 {{stats.essay}}</view>
+      </view>
+      <button class="summary-btn" bindtap="startPractice">开始复习</button>
+    </view>
+
+    <view wx:if="{{favoriteItems.length == 0}}" class="empty-review">
+      <view class="empty-visual">
+        <van-icon name="star-o" size="76rpx" color="#7D1017" />
+      </view>
+      <view class="empty-title">暂时还没有收藏题</view>
+      <view class="empty-desc">做题时点击收藏，题目就会出现在这里。</view>
+      <button class="empty-btn" bindtap="goUpload">去开始刷题</button>
+    </view>
+
+    <view wx:else class="review-list">
+      <view class="review-list-head">
+        <view class="review-list-title">收藏列表</view>
+        <view class="review-list-tip">点击开始复习统一练习</view>
+      </view>
+
+      <view wx:for="{{favoriteItems}}" wx:key="id" class="review-card">
+        <view class="review-card-top">
+          <view class="review-pill">{{item.typeText}}</view>
+          <view class="review-time">{{item.updatedText}}</view>
+        </view>
+        <view class="review-title">{{index + 1}}. {{item.title}}</view>
+        <view class="review-bank">{{item.bankName}}</view>
+        <view class="answer-panel single">
           <view class="answer-label">参考答案</view>
           <view class="answer-text">{{item.answer}}</view>
         </view>
+        <view wx:if="{{item.analysis}}" class="analysis-text">解析：{{item.analysis}}</view>
+        <view class="review-card-actions">
+          <button class="remove-btn" data-id="{{item.id}}" bindtap="removeFavorite">
+            <van-icon name="delete-o" size="26rpx" color="#9E2A2B" />
+            <text>移除</text>
+          </button>
+        </view>
       </view>
-      <view wx:if="{{item.analysis}}" class="analysis">解析：{{item.analysis}}</view>
-      <button class="remove-btn" data-id="{{item.id}}" bindtap="removeFavorite">
-        <van-icon name="delete-o" size="28rpx" />
-        <text>移除</text>
-      </button>
     </view>
   </view>
 </view>

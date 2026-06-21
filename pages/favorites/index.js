@@ -16,15 +16,46 @@ function formatDate(timestamp) {
   return month + '-' + day + ' ' + hour + ':' + minute
 }
 
+function getNavMetrics() {
+  const systemInfo = wx.getSystemInfoSync()
+  const statusBarHeight = systemInfo.statusBarHeight || 20
+
+  let menuButton = null
+  if (wx.getMenuButtonBoundingClientRect) {
+    menuButton = wx.getMenuButtonBoundingClientRect()
+  }
+
+  if (!menuButton || !menuButton.width) {
+    return {
+      statusBarHeight: statusBarHeight,
+      navHeight: statusBarHeight + 88,
+      navTop: statusBarHeight + 24
+    }
+  }
+
+  return {
+    statusBarHeight: statusBarHeight,
+    navHeight: statusBarHeight + menuButton.height + (menuButton.top - statusBarHeight) * 2,
+    navTop: menuButton.top
+  }
+}
+
 Page({
   data: {
     favoriteItems: [],
+    statusBarHeight: 20,
+    navHeight: 108,
+    navTop: 44,
     stats: {
       total: 0,
       single: 0,
       fill: 0,
       essay: 0
     }
+  },
+
+  onLoad() {
+    this.setData(getNavMetrics())
   },
 
   onShow() {
@@ -81,7 +112,7 @@ Page({
         bankName: bank ? bank.name : '未知题库',
         typeText: decoratedQuestion.typeText,
         title: decoratedQuestion.title || question.title,
-        answer: decoratedQuestion.answerText || question.answer || '暂无答案',
+        answer: questionUtil.formatAnswerWithOptions(question) || '暂无答案',
         analysis: question.analysis,
         updatedText: formatDate(question.updatedAt || question.createdAt)
       }
@@ -95,6 +126,18 @@ Page({
         fill: items.filter(function (item) { return item.typeText === '填空题' }).length,
         essay: items.filter(function (item) { return item.typeText === '简答题' }).length
       }
+    })
+  },
+
+  goBack() {
+    const pages = getCurrentPages()
+    if (pages.length > 1) {
+      wx.navigateBack()
+      return
+    }
+
+    wx.switchTab({
+      url: '/pages/profile/index'
     })
   },
 
