@@ -51,8 +51,12 @@
     </view>
 
     <view class="quick-entry-card" bindtap="goBank">
-      <view class="quick-entry-icon soft">
-        <van-icon name="folder-o" size="40rpx" color="#9E2A2B" />
+      <view class="quick-entry-icon soft bank">
+        <view class="bank-icon-sheet">
+          <view class="bank-icon-line"></view>
+          <view class="bank-icon-line short"></view>
+          <view class="bank-icon-tab"></view>
+        </view>
       </view>
       <view class="quick-entry-title">题库管理</view>
       <view class="quick-entry-subtitle">{{stats.bankCount}} 个题库</view>

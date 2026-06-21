@@ -1,19 +1,34 @@
 <view class="login-page">
+  <view class="login-atmosphere">
+    <view class="corner corner-left-top"></view>
+    <view class="corner corner-right-top"></view>
+    <view class="corner corner-left-bottom"></view>
+    <view class="corner corner-right-bottom"></view>
+  </view>
+
   <view class="login-header">
-    <view class="brand-mark">刷</view>
+    <view class="seal-mark">刷</view>
     <view class="brand-title">刷题匠</view>
     <view class="brand-subtitle">使用微信身份创建你的学习账号</view>
   </view>
 
   <view class="login-panel">
-    <view class="panel-title">微信云登录</view>
-    <view class="panel-desc">首次登录会在云数据库创建用户记录，后续题库、错题本和学习数据都会基于这个账号同步。</view>
-
-    <view class="profile-editor">
+    <view class="panel-frame"></view>
+    <view class="panel-inner">
       <button class="avatar-picker" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
         <image wx:if="{{avatarUrl}}" class="avatar-preview" src="{{avatarUrl}}" mode="aspectFill"></image>
-        <view wx:else class="avatar-placeholder">选择头像</view>
+        <view wx:else class="avatar-art">
+          <view class="avatar-ring">
+            <view class="avatar-window">
+              <view class="avatar-silhouette">
+                <view class="silhouette-head"></view>
+                <view class="silhouette-body"></view>
+              </view>
+            </view>
+          </view>
+        </view>
       </button>
+      <view class="avatar-tip">选择头像</view>
 
       <input
         class="nickname-input"
@@ -23,22 +38,22 @@
         value="{{nickName}}"
         bindinput="onNickNameInput"
       />
-    </view>
 
-    <button class="wechat-btn" bindtap="handleWechatLogin" loading="{{loading}}">
-      立即登录并创建云端账号
-    </button>
+      <button class="wechat-btn" bindtap="handleWechatLogin" loading="{{loading}}">
+        立即登录并创建云端账号
+      </button>
 
-    <view class="agreement-row" bindtap="toggleAgreement">
-      <view class="agreement-check {{agreed ? 'checked' : ''}}">
-        <view wx:if="{{agreed}}" class="agreement-dot"></view>
+      <view class="agreement-row" bindtap="toggleAgreement">
+        <view class="agreement-check {{agreed ? 'checked' : ''}}">
+          <view wx:if="{{agreed}}" class="agreement-dot"></view>
+        </view>
+        <view class="agreement-text">
+          我已经阅读并同意
+          <text class="agreement-link" catchtap="showAgreement">《用户协议》</text>
+          和
+          <text class="agreement-link" catchtap="showAgreement">《隐私政策》</text>
+        </view>
       </view>
-      <text class="agreement-text">
-        我已阅读并同意
-        <text class="agreement-link" catchtap="showAgreement">《用户协议》</text>
-        和
-        <text class="agreement-link" catchtap="showAgreement">《隐私政策》</text>
-      </text>
     </view>
   </view>
 </view>
