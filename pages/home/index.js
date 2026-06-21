@@ -233,6 +233,20 @@ Page({
     })
   },
 
+  removeRecentBank(event) {
+    const bankId = event.currentTarget.dataset.id
+    const nextIds = storage.getRecentPracticeBankIds().filter(function (id) {
+      return id !== bankId
+    })
+
+    storage.saveRecentPracticeBankIds(nextIds)
+    this.loadHomeData()
+    wx.showToast({
+      title: '\u5df2\u79fb\u51fa',
+      icon: 'success'
+    })
+  },
+
   deleteBank(event) {
     const bankId = event.currentTarget.dataset.id
     const page = this

@@ -12,32 +12,52 @@ function formatDate(timestamp) {
   return month + '-' + day
 }
 
-function filterBanks(banks, keyword) {
-  const text = String(keyword || '').trim().toLowerCase()
+function normalizeText(value) {
+  return String(value || '').trim().toLowerCase()
+}
+
+function buildBanksWithQuestionCount(banks, questions) {
+  return (banks || []).map(function (bank) {
+    const questionCount = typeof bank.questionCount === 'number'
+      ? bank.questionCount
+      : questions.filter(function (question) {
+        return question.bankId === bank.id
+      }).length
+
+    return Object.assign({}, bank, {
+      questionCount: questionCount,
+      updatedText: formatDate(bank.updatedAt || bank.createdAt)
+    })
+  })
+}
+
+function filterBanksByKeyword(banks, keyword) {
+  const text = normalizeText(keyword)
 
   if (!text) {
     return banks
   }
 
-  return banks.filter(function (bank) {
-    const name = String(bank.name || '').toLowerCase()
-    const description = String(bank.description || '').toLowerCase()
+  return (banks || []).filter(function (bank) {
+    const name = normalizeText(bank.name)
+    const description = normalizeText(bank.description)
     return name.includes(text) || description.includes(text)
   })
 }
 
 Page({
   data: {
-    banks: [],
-    filteredBanks: [],
+    allBanks: [],
+    visibleBanks: [],
     searchKeyword: '',
     activeTab: 'hot',
     topTabs: [
       { key: 'hot', label: '热门' },
-      { key: 'software', label: '软件工程' },
-      { key: 'cs', label: '计算机科学与技术' },
-      { key: 'ai', label: '人工智能' },
-      { key: 'ee', label: '电子信息工程' }
+      { key: 'mine', label: '我的题库' },
+      { key: 'software', label: '软件工程', keyword: '软件工程' },
+      { key: 'cs', label: '计算机科学与技术', keyword: '计算机科学与技术' },
+      { key: 'ai', label: '人工智能', keyword: '人工智能' },
+      { key: 'ee', label: '电子信息工程', keyword: '电子信息工程' }
     ],
     hotCategories: [
       { name: '软件工程', theme: 'orange', iconClass: 'category-code' },
@@ -62,85 +82,86 @@ Page({
     const page = this
 
     if (storage.isLoggedIn()) {
-      return bankCloudService.getSystemBanks().then(function (result) {
-        const banks = (result && result.banks ? result.banks : []).map(function (bank) {
-          return Object.assign({}, bank, {
-            updatedText: formatDate(bank.updatedAt || bank.createdAt)
-          })
-        })
-
+      return Promise.allSettled([
+        bankCloudService.getBanks(),
+        bankCloudService.getSystemBanks()
+      ]).finally(function () {
+        const questions = storage.getQuestions()
+        const banks = buildBanksWithQuestionCount(storage.getBanks(), questions)
         page.setData({
-          banks: banks,
-          filteredBanks: filterBanks(banks, page.data.searchKeyword)
+          allBanks: banks
         })
-      }).catch(function () {
-        page.setData({
-          banks: [],
-          filteredBanks: []
-        })
+        page.applyFilters()
       })
     }
 
     const questions = storage.getQuestions()
-    const banks = storage.getBanks().filter(function (bank) {
-      return bank.sourceType === 'system'
-    }).map(function (bank) {
-      const questionCount = questions.filter(function (question) {
-        return question.bankId === bank.id
-      }).length
-
-      return Object.assign({}, bank, {
-        questionCount: questionCount,
-        updatedText: formatDate(bank.updatedAt || bank.createdAt)
-      })
-    })
+    const banks = buildBanksWithQuestionCount(storage.getBanks(), questions)
 
     this.setData({
-      banks: banks,
-      filteredBanks: filterBanks(banks, this.data.searchKeyword)
+      allBanks: banks
     })
-
+    this.applyFilters()
     return Promise.resolve()
   },
 
-  onSearchInput(event) {
-    const keyword = event.detail.value
+  getBanksForActiveTab() {
+    const activeTab = this.data.activeTab
+    const allBanks = this.data.allBanks || []
+
+    if (activeTab === 'mine') {
+      return allBanks.filter(function (bank) {
+        return bank.sourceType !== 'system'
+      })
+    }
+
+    if (activeTab === 'hot') {
+      return allBanks.filter(function (bank) {
+        return bank.sourceType === 'system'
+      })
+    }
+
+    const tab = this.data.topTabs.find(function (item) {
+      return item.key === activeTab
+    })
+    const keyword = tab && tab.keyword ? tab.keyword : ''
+
+    return filterBanksByKeyword(allBanks.filter(function (bank) {
+      return bank.sourceType === 'system'
+    }), keyword)
+  },
+
+  applyFilters() {
+    const baseBanks = this.getBanksForActiveTab()
+    const visibleBanks = filterBanksByKeyword(baseBanks, this.data.searchKeyword)
 
     this.setData({
-      searchKeyword: keyword,
-      filteredBanks: filterBanks(this.data.banks, keyword)
+      visibleBanks: visibleBanks
     })
+  },
+
+  onSearchInput(event) {
+    this.setData({
+      searchKeyword: event.detail.value || ''
+    })
+    this.applyFilters()
   },
 
   clearSearch() {
     this.setData({
-      searchKeyword: '',
-      filteredBanks: this.data.banks
+      searchKeyword: ''
     })
+    this.applyFilters()
   },
 
   switchTab(event) {
     const key = event.currentTarget.dataset.key
 
     this.setData({
-      activeTab: key
+      activeTab: key,
+      searchKeyword: ''
     })
-
-    if (key === 'hot') {
-      this.clearSearch()
-      return
-    }
-
-    const target = this.data.topTabs.find(function (tab) {
-      return tab.key === key
-    })
-
-    const keyword = target ? target.label : ''
-
-    this.setData({
-      searchKeyword: keyword,
-      filteredBanks: filterBanks(this.data.banks, keyword)
-    })
+    this.applyFilters()
   },
 
   tapCategory(event) {
@@ -148,9 +169,9 @@ Page({
 
     this.setData({
       activeTab: 'hot',
-      searchKeyword: name,
-      filteredBanks: filterBanks(this.data.banks, name)
+      searchKeyword: name
     })
+    this.applyFilters()
   },
 
   startQuiz(event) {
@@ -184,6 +205,40 @@ Page({
 
     wx.navigateTo({
       url: '/pages/recite/index?bankId=' + bankId
+    })
+  },
+
+  deleteBank(event) {
+    const bankId = event.currentTarget.dataset.id
+    const page = this
+
+    wx.showModal({
+      title: '\u5220\u9664\u9898\u5e93',
+      content: '\u9898\u5e93\u548c\u9898\u76ee\u4f1a\u4e00\u8d77\u5220\u9664\uff0c\u662f\u5426\u7ee7\u7eed\uff1f',
+      confirmColor: '#EF4444',
+      success: function (res) {
+        if (!res.confirm) {
+          return
+        }
+
+        if (storage.isLoggedIn()) {
+          bankCloudService.deleteBank(bankId).finally(function () {
+            page.loadBanks()
+            wx.showToast({
+              title: '\u5df2\u5220\u9664',
+              icon: 'success'
+            })
+          })
+          return
+        }
+
+        storage.removeBank(bankId)
+        page.loadBanks()
+        wx.showToast({
+          title: '\u5df2\u5220\u9664',
+          icon: 'success'
+        })
+      }
     })
   }
 })
