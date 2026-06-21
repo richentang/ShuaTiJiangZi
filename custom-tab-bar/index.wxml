@@ -1,5 +1,20 @@
-<van-tabbar active="{{ active }}" bind:change="onChange" safe-area-inset-bottom>
-  <van-tabbar-item wx:for="{{ list }}" wx:key="pagePath" icon="{{ item.icon }}">
-    {{ item.text }}
-  </van-tabbar-item>
-</van-tabbar>
+<view class="custom-tabbar">
+  <view class="custom-tabbar__inner">
+    <view
+      wx:for="{{list}}"
+      wx:key="pagePath"
+      class="custom-tabbar__item {{active === index ? 'is-active' : ''}}"
+      data-index="{{index}}"
+      bindtap="onChange"
+    >
+      <view class="custom-tabbar__icon-wrap">
+        <van-icon
+          name="{{item.icon}}"
+          size="38rpx"
+          color="{{active === index ? '#B72B2C' : '#8A7A67'}}"
+        />
+      </view>
+      <text class="custom-tabbar__label">{{item.text}}</text>
+    </view>
+  </view>
+</view>

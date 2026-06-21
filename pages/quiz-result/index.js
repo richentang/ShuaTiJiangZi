@@ -16,14 +16,57 @@ function getRestartUrl(summary) {
   return '/pages/quiz/index?bankId=' + summary.bankId
 }
 
+function getNavMetrics() {
+  const systemInfo = wx.getSystemInfoSync()
+  const statusBarHeight = systemInfo.statusBarHeight || 20
+
+  let menuButton = null
+  if (wx.getMenuButtonBoundingClientRect) {
+    menuButton = wx.getMenuButtonBoundingClientRect()
+  }
+
+  if (!menuButton || !menuButton.width) {
+    return {
+      statusBarHeight: statusBarHeight,
+      navHeight: statusBarHeight + 88,
+      navTop: statusBarHeight + 24
+    }
+  }
+
+  return {
+    statusBarHeight: statusBarHeight,
+    navHeight: statusBarHeight + menuButton.height + (menuButton.top - statusBarHeight) * 2,
+    navTop: menuButton.top
+  }
+}
+
 Page({
   data: {
-    summary: null
+    summary: null,
+    statusBarHeight: 20,
+    navHeight: 108,
+    navTop: 44
+  },
+
+  onLoad() {
+    this.setData(getNavMetrics())
   },
 
   onShow() {
     this.setData({
       summary: storage.get('LATEST_QUIZ_SUMMARY', null)
+    })
+  },
+
+  goBack() {
+    const pages = getCurrentPages()
+    if (pages.length > 1) {
+      wx.navigateBack()
+      return
+    }
+
+    wx.switchTab({
+      url: '/pages/bank/index'
     })
   },
 

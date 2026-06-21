@@ -34,11 +34,11 @@ function normalizeJudgeAnswer(value) {
   const text = trim(value).toLowerCase()
 
   if (['correct', 'true', 't', 'yes', 'y', '1'].indexOf(text) > -1) {
-    return 'Correct'
+    return '正确'
   }
 
   if (['wrong', 'false', 'f', 'no', 'n', '0'].indexOf(text) > -1) {
-    return 'Wrong'
+    return '错误'
   }
 
   return ''
@@ -171,8 +171,8 @@ function normalizeQuestionForQuiz(rawQuestion) {
     answer = normalizeJudgeAnswer(answerText || answer)
     answerText = answer
     optionList = [
-      createOptionItem('Correct', 'Correct'),
-      createOptionItem('Wrong', 'Wrong')
+      createOptionItem('正确', '正确'),
+      createOptionItem('错误', '错误')
     ]
   } else if (Number(decorated.blankCount || 0) > 0) {
     type = questionUtil.QUESTION_TYPES.FILL
@@ -234,7 +234,7 @@ function buildReviewResult(question, userAnswer, isAnswered) {
 
   return Object.assign({}, judgedResult, {
     isCorrect: isCorrect,
-    feedbackTitle: isAnswered ? (isCorrect ? 'Correct' : 'Wrong') : 'Unanswered'
+    feedbackTitle: isAnswered ? (isCorrect ? '正确' : '错误') : '未作答'
   })
 }
 
@@ -281,6 +281,32 @@ function ensureQuestionStored(question) {
   storage.upsertQuestion(question)
 }
 
+function getNavMetrics() {
+  const systemInfo = wx.getSystemInfoSync()
+  const statusBarHeight = systemInfo.statusBarHeight || 20
+
+  let menuButton = null
+  if (wx.getMenuButtonBoundingClientRect) {
+    menuButton = wx.getMenuButtonBoundingClientRect()
+  }
+
+  if (!menuButton || !menuButton.width) {
+    return {
+      statusBarHeight: statusBarHeight,
+      navHeight: statusBarHeight + 88,
+      navTop: statusBarHeight + 24,
+      navSideWidth: 120
+    }
+  }
+
+  return {
+    statusBarHeight: statusBarHeight,
+    navHeight: statusBarHeight + menuButton.height + (menuButton.top - statusBarHeight) * 2,
+    navTop: menuButton.top,
+    navSideWidth: Math.max(120, Math.round(systemInfo.windowWidth - menuButton.left) * 2)
+  }
+}
+
 Page({
   data: {
     isLoading: true,
@@ -303,13 +329,18 @@ Page({
     correctCount: 0,
     wrongCount: 0,
     showQuestionSheet: false,
-    questionSheetItems: []
+    questionSheetItems: [],
+    statusBarHeight: 20,
+    navHeight: 108,
+    navTop: 44,
+    navSideWidth: 120
   },
 
   onLoad(options) {
     storage.initStorage()
     this.questionStateMap = {}
     this.quizStartedAt = Date.now()
+    this.setData(getNavMetrics())
     const quizOptions = options || {}
 
     if (storage.isLoggedIn() && quizOptions.bankId) {
@@ -350,7 +381,7 @@ Page({
       })
       bank = {
         id: latestSummary && latestSummary.bankId ? latestSummary.bankId : 'review',
-        name: latestSummary && latestSummary.bankName ? latestSummary.bankName : 'Review Wrong'
+        name: latestSummary && latestSummary.bankName ? latestSummary.bankName : '错题复习'
       }
     } else if (mode === 'wrong') {
       const ids = getQuestionIdsFromWrongBook()
@@ -359,7 +390,7 @@ Page({
       })
       bank = {
         id: 'wrong',
-        name: 'Wrong Review'
+        name: '错题复习'
       }
     } else if (mode === 'favorite') {
       const ids = getFavoriteQuestionIds()
@@ -368,7 +399,7 @@ Page({
       })
       bank = {
         id: 'favorite',
-        name: 'Favorite Review'
+        name: '收藏复习'
       }
     } else {
       bank = storage.getBankById(options.bankId)
@@ -610,8 +641,20 @@ Page({
     })
 
     wx.showToast({
-      title: favorite ? 'Saved' : 'Removed',
+      title: favorite ? '已收藏' : '已取消收藏',
       icon: 'none'
+    })
+  },
+
+  goBack() {
+    const pages = getCurrentPages()
+    if (pages.length > 1) {
+      wx.navigateBack()
+      return
+    }
+
+    wx.switchTab({
+      url: '/pages/bank/index'
     })
   },
 
@@ -717,10 +760,10 @@ Page({
 
   confirmSubmitCurrent() {
     wx.showModal({
-      title: 'Submit Practice',
-      content: 'Submitting will end this session. Unsubmitted questions will be treated as unanswered.',
-      confirmText: 'Submit',
-      cancelText: 'Continue',
+      title: '提交练习',
+      content: '提交后将结束本次刷题，未提交的题目会按未作答处理。',
+      confirmText: '提交',
+      cancelText: '继续作答',
       success: function (res) {
         if (!res.confirm) {
           return
@@ -735,7 +778,7 @@ Page({
   prevQuestion() {
     if (this.data.currentIndex <= 0) {
       wx.showToast({
-        title: 'Already first question',
+        title: '已经是第一题',
         icon: 'none'
       })
       return
@@ -781,7 +824,7 @@ Page({
 
     if (!hasAnswered(question, state) && getQuestionType(question) !== questionUtil.QUESTION_TYPES.ESSAY) {
       wx.showToast({
-        title: 'Please answer first',
+        title: '请先作答',
         icon: 'none'
       })
       return

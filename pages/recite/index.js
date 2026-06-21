@@ -10,8 +10,35 @@ function ensureQuestionStored(question) {
   storage.upsertQuestion(question)
 }
 
+function getNavMetrics() {
+  const systemInfo = wx.getSystemInfoSync()
+  const statusBarHeight = systemInfo.statusBarHeight || 20
+
+  let menuButton = null
+  if (wx.getMenuButtonBoundingClientRect) {
+    menuButton = wx.getMenuButtonBoundingClientRect()
+  }
+
+  if (!menuButton || !menuButton.width) {
+    return {
+      statusBarHeight: statusBarHeight,
+      navHeight: statusBarHeight + 88,
+      navTop: statusBarHeight + 24,
+      navSideWidth: 120
+    }
+  }
+
+  return {
+    statusBarHeight: statusBarHeight,
+    navHeight: statusBarHeight + menuButton.height + (menuButton.top - statusBarHeight) * 2,
+    navTop: menuButton.top,
+    navSideWidth: Math.max(120, Math.round(systemInfo.windowWidth - menuButton.left) * 2)
+  }
+}
+
 Page({
   data: {
+    isLoading: true,
     bankId: '',
     bank: null,
     questions: [],
@@ -19,11 +46,16 @@ Page({
     currentQuestion: null,
     progress: 0,
     showAnswer: false,
-    favorite: false
+    favorite: false,
+    statusBarHeight: 20,
+    navHeight: 108,
+    navTop: 44,
+    navSideWidth: 120
   },
 
   onLoad(options) {
     storage.initStorage()
+    this.setData(getNavMetrics())
     const reciteOptions = options || {}
 
     if (storage.isLoggedIn() && reciteOptions.bankId) {
@@ -41,6 +73,7 @@ Page({
     const questions = storage.getQuestionsByBankId(options.bankId).map(questionUtil.decorateQuestion)
 
     this.setData({
+      isLoading: false,
       bankId: options.bankId || '',
       bank: bank,
       questions: questions,
@@ -71,6 +104,25 @@ Page({
 
     wx.showToast({
       title: favorite ? '已收藏' : '已取消',
+      icon: 'none'
+    })
+  },
+
+  goBack() {
+    const pages = getCurrentPages()
+    if (pages.length > 1) {
+      wx.navigateBack()
+      return
+    }
+
+    wx.switchTab({
+      url: '/pages/bank/index'
+    })
+  },
+
+  showMore() {
+    wx.showToast({
+      title: '此功能敬请期待',
       icon: 'none'
     })
   },

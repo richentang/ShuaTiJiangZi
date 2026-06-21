@@ -1,118 +1,143 @@
 <view class="home-page">
-  <view class="top-area">
-    <view class="notice-card">
-      <van-icon name="volume-o" size="30rpx" color="#F59E0B" />
-      <text class="notice-label">公告</text>
-      <text class="notice-text">{{notice}}</text>
-    </view>
-
-    <view class="quick-panel">
-      <view class="import-card" bindtap="goUpload">
-        <view class="import-title">导入题库</view>
-        <view class="file-row">
-          <view class="file-dot word">W</view>
-          <view class="file-dot excel">X</view>
-          <view class="file-dot text">T</view>
-        </view>
-        <view class="import-btn">
-          <text>去导入</text>
-          <van-icon name="arrow" size="22rpx" />
+  <view class="home-hero" style="padding-top: {{statusBarHeight}}px;">
+    <view class="top-nav" style="height: {{navContentHeight}}px;">
+      <view class="nav-side" style="width: {{navSideWidth}}px;">
+      </view>
+      <view class="nav-side nav-side-right" style="width: {{navSideWidth}}px;">
+        <view class="nav-icon-btn" bindtap="goUpload">
+          <van-icon name="search" size="36rpx" color="#9E2A2B" />
         </view>
       </view>
+    </view>
 
-      <view class="mini-grid">
-        <view class="mini-card favorite" bindtap="goFavorites">
-          <view class="mini-icon star-wrap">
-            <van-icon name="star" size="34rpx" color="#F59E0B" />
-          </view>
-          <view class="mini-title small">收藏夹</view>
-          <view class="mini-desc">已收藏 {{stats.favoriteCount}} 题</view>
+    <view class="notice-card">
+      <view class="notice-left">
+        <van-icon name="volume-o" size="30rpx" color="#977314" />
+      </view>
+      <text class="notice-text">{{notice}}</text>
+      <van-icon name="arrow" size="24rpx" color="#8C6E22" />
+    </view>
+
+    <view class="hero-import-card" bindtap="goUpload">
+      <view class="hero-import-content">
+        <view class="hero-import-title">导入题库</view>
+        <view class="hero-import-slogan">传承不息</view>
+        <view class="hero-import-desc">支持多种格式，快速建立您的专属非遗知识库。</view>
+        <view class="hero-import-btn">
+          <van-icon name="description" size="28rpx" color="#FFF7E8" />
+          <text class="hero-import-btn-text">立即导入</text>
         </view>
-        <view class="mini-card bank" bindtap="goBank">
-          <view class="mini-icon book"><van-icon name="records" size="34rpx" /></view>
-          <view class="mini-title small">题库管理</view>
-          <view class="mini-desc">查看全部题库</view>
-        </view>
-        <view class="mini-card review" bindtap="goReview">
-          <view class="mini-icon rotate"><van-icon name="replay" size="32rpx" /></view>
-          <view class="mini-title small">错题复习</view>
-          <view class="mini-desc">攻克薄弱环节</view>
-        </view>
-        <view class="mini-card data" bindtap="goProfile">
-          <view class="data-box">
-            <text>我的</text>
-            <text>数据</text>
-          </view>
+      </view>
+      <view class="hero-import-art">
+        <view class="art-glow art-glow-main"></view>
+        <view class="art-glow art-glow-sub"></view>
+        <view class="art-card art-card-back"></view>
+        <view class="art-card art-card-front">
+          <view class="art-card-line"></view>
+          <view class="art-card-line short"></view>
+          <view class="art-card-chip"></view>
         </view>
       </view>
     </view>
   </view>
 
-  <view class="banner-wrap">
-    <swiper class="banner-swiper" indicator-dots autoplay circular interval="4200" duration="450" indicator-color="#D7E2F5" indicator-active-color="#2563EB">
-      <swiper-item wx:for="{{banners}}" wx:key="id">
-        <view class="banner-card">
-          <image wx:if="{{item.image}}" class="banner-image" src="{{item.image}}" mode="aspectFill" />
-          <view wx:else class="banner-placeholder">
-            <view class="banner-title">{{item.title}}</view>
-            <view class="banner-desc">{{item.desc}}</view>
-            <view class="banner-tags">
-              <view class="banner-tag">支持扫描文本</view>
-              <view class="banner-tag">识别复杂格式</view>
-              <view class="banner-tag">PDF / TXT / MD</view>
-              <view class="banner-tag">补全题库答案</view>
-            </view>
-            <view class="banner-mark">轮播图</view>
-          </view>
-        </view>
-      </swiper-item>
-    </swiper>
+  <view class="quick-entry-grid">
+    <view class="quick-entry-card" bindtap="goFavorites">
+      <view class="quick-entry-icon soft">
+        <van-icon name="bookmark-o" size="40rpx" color="#9E2A2B" />
+      </view>
+      <view class="quick-entry-title">收藏列表</view>
+      <view class="quick-entry-subtitle">已收藏 {{stats.favoriteCount}} 题</view>
+    </view>
+
+    <view class="quick-entry-card" bindtap="goBank">
+      <view class="quick-entry-icon soft">
+        <van-icon name="folder-o" size="40rpx" color="#9E2A2B" />
+      </view>
+      <view class="quick-entry-title">题库管理</view>
+      <view class="quick-entry-subtitle">{{stats.bankCount}} 个题库</view>
+    </view>
+
+    <view class="quick-entry-card" bindtap="goReview">
+      <view class="quick-entry-icon soft">
+        <van-icon name="replay" size="40rpx" color="#9B7A13" />
+      </view>
+      <view class="quick-entry-title">错题复习</view>
+      <view class="quick-entry-subtitle">{{stats.reviewCount}} 道待复习</view>
+    </view>
   </view>
 
   <view class="recent-section">
-    <view class="tab-row">
-      <view class="tab-item {{activeRecentTab == 'recent' ? 'active' : ''}}" data-tab="recent" bindtap="switchRecentTab">最近常刷</view>
-      <view class="tab-item {{activeRecentTab == 'import' ? 'active' : ''}}" data-tab="import" bindtap="switchRecentTab">导入题库</view>
-    </view>
-
-    <view wx:if="{{activeRecentTab == 'recent' && recentList.length == 0}}" class="empty-area">
-      <view class="empty-illustration">
-        <van-icon name="notes-o" size="92rpx" />
+    <view class="section-head">
+      <view class="section-title">最近使用</view>
+      <view class="section-link" bindtap="viewAllRecent">
+        <text>查看全部</text>
+        <van-icon name="arrow" size="22rpx" color="#9E2A2B" />
       </view>
-      <view class="empty-text">暂无记录</view>
     </view>
 
-    <view wx:elif="{{activeRecentTab == 'import' && importList.length == 0}}" class="empty-area">
-      <view class="empty-illustration">
-        <van-icon name="notes-o" size="92rpx" />
-      </view>
-      <view class="empty-text">暂无记录</view>
+    <view class="recent-tabs">
+      <view class="recent-tab {{activeRecentTab === 'recent' ? 'active' : ''}}" data-tab="recent" bindtap="switchRecentTab">最近使用</view>
+      <view class="recent-tab {{activeRecentTab === 'import' ? 'active' : ''}}" data-tab="import" bindtap="switchRecentTab">我的题库</view>
     </view>
 
-    <view wx:elif="{{activeRecentTab == 'recent'}}" class="recent-list">
-      <van-swipe-cell wx:for="{{recentList}}" wx:key="id" right-width="160">
-        <view class="recent-card" data-id="{{item.id}}" bindtap="startPractice">
-          <view>
-            <view class="recent-name">{{item.name}}</view>
-            <view class="recent-desc">{{item.count}} 道题 · 继续练习</view>
-          </view>
-          <van-icon name="arrow" color="#9AA4B2" />
+    <view wx:if="{{activeRecentTab === 'recent' && recentList.length === 0}}" class="empty-block">
+      <van-icon name="notes-o" size="72rpx" color="#D0B98A" />
+      <view class="empty-title">还没有最近使用记录</view>
+      <view class="empty-desc">开始一次练习后，这里会展示你最近打开的题库。</view>
+    </view>
+
+    <view wx:elif="{{activeRecentTab === 'import' && importList.length === 0}}" class="empty-block">
+      <van-icon name="description" size="72rpx" color="#D0B98A" />
+      <view class="empty-title">还没有导入题库</view>
+      <view class="empty-desc">先导入题库，首页就会自动展示你的内容。</view>
+    </view>
+
+    <view wx:elif="{{activeRecentTab === 'recent'}}" class="recent-list">
+      <view class="recent-card" wx:for="{{recentList}}" wx:key="id" data-id="{{item.id}}" bindtap="startPractice">
+        <view class="recent-cover recent-cover-rich">
+          <view class="recent-cover-core"></view>
         </view>
-        <view slot="right" class="swipe-delete-btn" data-id="{{item.id}}" catchtap="removeRecentBank">移出</view>
-      </van-swipe-cell>
+        <view class="recent-main">
+          <view class="recent-name">{{item.name}}</view>
+          <view class="recent-meta">
+            <van-icon name="description" size="22rpx" color="#B5905C" />
+            <text>共 {{item.count}} 题</text>
+            <text class="recent-dot">•</text>
+            <text>继续练习</text>
+          </view>
+        </view>
+        <view class="recent-more" catchtap="openRecentActions" data-mode="recent" data-id="{{item.id}}" data-name="{{item.name}}">
+          <van-icon name="ellipsis" size="34rpx" color="#7A5C45" />
+        </view>
+      </view>
     </view>
 
     <view wx:else class="recent-list">
-      <van-swipe-cell wx:for="{{importList}}" wx:key="id" right-width="160">
-        <view class="recent-card" data-id="{{item.id}}" bindtap="startPractice">
-          <view>
-            <view class="recent-name">{{item.name}}</view>
-            <view class="recent-desc">{{item.count}} 道题 · 继续练习</view>
-          </view>
-          <van-icon name="arrow" color="#9AA4B2" />
+      <view class="recent-card" wx:for="{{importList}}" wx:key="id" data-id="{{item.id}}" bindtap="startPractice">
+        <view class="recent-cover recent-cover-text">
+          <text>文</text>
         </view>
-        <view slot="right" class="swipe-delete-btn" data-id="{{item.id}}" catchtap="deleteBank">删除</view>
-      </van-swipe-cell>
+        <view class="recent-main">
+          <view class="recent-name">{{item.name}}</view>
+          <view class="recent-meta">
+            <van-icon name="description" size="22rpx" color="#B5905C" />
+            <text>共 {{item.count}} 题</text>
+          </view>
+        </view>
+        <view class="recent-more" catchtap="openRecentActions" data-mode="import" data-id="{{item.id}}" data-name="{{item.name}}">
+          <van-icon name="ellipsis" size="34rpx" color="#7A5C45" />
+        </view>
+      </view>
     </view>
   </view>
+
+  <van-action-sheet
+    show="{{actionSheetVisible}}"
+    actions="{{actionSheetActions}}"
+    cancel-text="取消"
+    bind:close="closeRecentActions"
+    bind:cancel="closeRecentActions"
+    bind:select="onRecentActionSelect"
+  />
 </view>

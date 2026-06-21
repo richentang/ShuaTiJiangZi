@@ -1,71 +1,110 @@
-<view class="app-page with-tabbar profile-page">
-  <view class="profile-hero app-card hero-card">
-    <image wx:if="{{isLoggedIn}}" class="avatar avatar-image" src="{{userInfo.avatarUrl}}" mode="aspectFill"></image>
-    <view wx:else class="avatar">
-      <van-icon name="user-o" size="54rpx" />
+<view class="profile-page">
+  <view class="profile-top-spacer"></view>
+
+  <view class="profile-user">
+    <view class="profile-preview">
+      <image wx:if="{{isLoggedIn && userInfo.avatarUrl}}" class="profile-avatar" src="{{userInfo.avatarUrl}}" mode="aspectFill"></image>
+      <view wx:else class="profile-avatar-fallback">
+        <view class="preview-mini-line"></view>
+        <view class="preview-grid">
+          <view></view>
+          <view></view>
+          <view></view>
+          <view></view>
+        </view>
+        <view class="preview-bottom"></view>
+      </view>
     </view>
 
-    <view class="profile-main">
-      <view class="profile-title">{{isLoggedIn ? userInfo.nickName : '立即登录，开启你的学习账号'}}</view>
-      <view class="profile-desc">{{isLoggedIn ? '当前已接入微信云登录，你的身份会基于 openid 保持稳定。' : '登录后会在云数据库创建你的用户档案，后续可同步题库、错题和学习记录。'}}</view>
+    <view class="profile-identity">
+      <view class="profile-name">{{isLoggedIn ? userInfo.nickName : '用户名'}}</view>
+      <view class="profile-id">ID: {{isLoggedIn ? 'PY-' + stats.recordCount + stats.bankCount + stats.favoriteCount : 'PY-849201'}}</view>
+      <view class="profile-badges">
+        <view class="profile-badge badge-gold">
+          <van-icon name="fire-o" size="22rpx" color="#654800" />
+          <text>{{stats.recordCount > 0 ? '坚持练习' : '初学乍练'}}</text>
+        </view>
+        <view class="profile-badge badge-level">LV.{{stats.recordCount > 0 ? 5 : 1}}</view>
+      </view>
     </view>
 
-    <button wx:if="{{isLoggedIn}}" class="hero-action ghost-btn" bindtap="logout">退出登录</button>
-    <button wx:else class="hero-action primary-btn" bindtap="goLogin">微信登录</button>
   </view>
 
-  <view class="section">
-    <view class="section-title stat-title">学习概览</view>
-    <view class="profile-stats">
-      <view class="app-card stat-item">
-        <view class="strong-number">{{stats.bankCount}}</view>
-        <view class="muted-text">题库</view>
+  <view class="trace-section">
+    <view class="trace-title-row">
+      <view class="trace-line"></view>
+      <view class="trace-title">学习踪迹</view>
+      <view class="trace-line"></view>
+    </view>
+
+    <view class="trace-grid">
+      <view class="trace-card">
+        <view class="trace-deco"></view>
+        <van-icon name="records" size="42rpx" color="#8E6B00" />
+        <view class="trace-label">掌握题库</view>
+        <view class="trace-value">{{stats.bankCount}}</view>
       </view>
-      <view class="app-card stat-item">
-        <view class="strong-number">{{stats.questionCount}}</view>
-        <view class="muted-text">题目</view>
+
+      <view class="trace-card">
+        <view class="trace-deco"></view>
+        <van-icon name="edit" size="42rpx" color="#8E6B00" />
+        <view class="trace-label">已刷题目</view>
+        <view class="trace-value">{{stats.recordCount}}</view>
       </view>
-      <view class="app-card stat-item">
-        <view class="strong-number">{{stats.accuracy}}</view>
-        <view class="muted-text">正确率</view>
+
+      <view class="trace-card">
+        <view class="trace-deco"></view>
+        <van-icon name="completed" size="42rpx" color="#9E2A2B" />
+        <view class="trace-label">平均正确率</view>
+        <view class="trace-value trace-value-red">{{stats.accuracy}}<text class="trace-unit">%</text></view>
       </view>
-      <view class="app-card stat-item">
-        <view class="strong-number">{{stats.todayMinutes}}</view>
-        <view class="muted-text">今日分钟</view>
+
+      <view class="trace-card">
+        <view class="trace-deco"></view>
+        <van-icon name="clock-o" size="42rpx" color="#8E6B00" />
+        <view class="trace-label">今日专注</view>
+        <view class="trace-value">{{stats.todayMinutes}}<text class="trace-unit">分钟</text></view>
       </view>
     </view>
   </view>
 
-  <view class="section">
-    <view class="section-title stat-title">常用入口</view>
-    <view class="app-card menu-card">
-      <view class="menu-item" bindtap="goBank">
-        <view class="menu-icon blue"><van-icon name="records" size="32rpx" /></view>
-        <view class="menu-content">
-          <view class="menu-title">题库管理</view>
-          <view class="tiny-text">管理 {{stats.bankCount}} 个题库</view>
-        </view>
-        <van-icon name="arrow" color="#9AA4B2" />
+  <view class="profile-menu">
+    <view class="profile-menu-item" bindtap="goBank">
+      <view class="profile-menu-icon">
+        <van-icon name="todo-list-o" size="38rpx" color="#745B00" />
       </view>
-      <view class="menu-divider"></view>
-      <view class="menu-item" bindtap="goUpload">
-        <view class="menu-icon indigo"><van-icon name="plus" size="32rpx" /></view>
-        <view class="menu-content">
-          <view class="menu-title">上传题目</view>
-          <view class="tiny-text">文本导入，自动解析</view>
-        </view>
-        <van-icon name="arrow" color="#9AA4B2" />
+      <view class="profile-menu-title">题库管理</view>
+      <van-icon name="arrow" size="30rpx" color="#3C3026" />
+    </view>
+
+    <view class="profile-menu-divider"></view>
+
+    <view class="profile-menu-item" bindtap="goUpload">
+      <view class="profile-menu-icon">
+        <van-icon name="upgrade" size="38rpx" color="#745B00" />
       </view>
-      <view class="menu-divider"></view>
-      <view class="menu-item" bindtap="goReview">
-        <view class="menu-icon amber"><van-icon name="replay" size="32rpx" /></view>
-        <view class="menu-content">
-          <view class="menu-title">错题复习</view>
-          <view class="tiny-text">{{stats.wrongCount}} 道待复习 · {{stats.favoriteCount}} 道收藏</view>
-        </view>
-        <van-icon name="arrow" color="#9AA4B2" />
+      <view class="profile-menu-title">上传题目</view>
+      <van-icon name="arrow" size="30rpx" color="#3C3026" />
+    </view>
+
+    <view class="profile-menu-divider"></view>
+
+    <view class="profile-menu-item" bindtap="goReview">
+      <view class="profile-menu-icon">
+        <van-icon name="replay" size="38rpx" color="#745B00" />
       </view>
+      <view class="profile-menu-title">错题复习</view>
+      <van-icon name="arrow" size="30rpx" color="#3C3026" />
+    </view>
+
+    <view class="profile-menu-divider"></view>
+
+    <view class="profile-menu-item" bindtap="clearLocalData">
+      <view class="profile-menu-icon">
+        <van-icon name="setting-o" size="38rpx" color="#745B00" />
+      </view>
+      <view class="profile-menu-title">设置</view>
+      <van-icon name="arrow" size="30rpx" color="#3C3026" />
     </view>
   </view>
-
 </view>

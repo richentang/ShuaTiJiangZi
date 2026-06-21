@@ -55,19 +55,25 @@ Page({
       { key: 'hot', label: '热门' },
       { key: 'mine', label: '我的题库' },
       { key: 'software', label: '软件工程', keyword: '软件工程' },
-      { key: 'cs', label: '计算机科学与技术', keyword: '计算机科学与技术' },
+      { key: 'cs', label: '计算机科学', keyword: '计算机' },
       { key: 'ai', label: '人工智能', keyword: '人工智能' },
-      { key: 'ee', label: '电子信息工程', keyword: '电子信息工程' }
+      { key: 'ee', label: '电子信息', keyword: '电子信息' }
     ],
     hotCategories: [
-      { name: '软件工程', theme: 'orange', iconClass: 'category-code' },
-      { name: '计算机科学与技术', theme: 'peach', iconClass: 'category-chip' },
-      { name: '人工智能', theme: 'blue', iconClass: 'category-ai' },
-      { name: '电子信息工程', theme: 'green', iconClass: 'category-circuit' }
+      { name: '软件工程', theme: 'paper', keyword: '软件工程' },
+      { name: '计算机科学', theme: 'gold', keyword: '计算机' },
+      { name: '人工智能', theme: 'paper', keyword: '人工智能' },
+      { name: '电子信息', theme: 'gold', keyword: '电子信息' }
     ]
   },
 
   onShow() {
+    if (this.getTabBar && this.getTabBar()) {
+      this.getTabBar().setData({
+        active: 1
+      })
+    }
+
     storage.initStorage()
     this.loadBanks()
   },
@@ -157,6 +163,14 @@ Page({
     this.applyFilters()
   },
 
+  showAllHot() {
+    this.setData({
+      activeTab: 'hot',
+      searchKeyword: ''
+    })
+    this.applyFilters()
+  },
+
   switchTab(event) {
     const key = event.currentTarget.dataset.key
 
@@ -168,11 +182,11 @@ Page({
   },
 
   tapCategory(event) {
-    const name = event.currentTarget.dataset.name
+    const keyword = event.currentTarget.dataset.keyword || event.currentTarget.dataset.name
 
     this.setData({
       activeTab: 'hot',
-      searchKeyword: name
+      searchKeyword: keyword
     })
     this.applyFilters()
   },
@@ -216,9 +230,9 @@ Page({
     const page = this
 
     wx.showModal({
-      title: '\u5220\u9664\u9898\u5e93',
-      content: '\u9898\u5e93\u548c\u9898\u76ee\u4f1a\u4e00\u8d77\u5220\u9664\uff0c\u662f\u5426\u7ee7\u7eed\uff1f',
-      confirmColor: '#EF4444',
+      title: '删除题库',
+      content: '题库和题目会一起删除，是否继续？',
+      confirmColor: '#8B1E22',
       success: function (res) {
         if (!res.confirm) {
           return
@@ -228,7 +242,7 @@ Page({
           bankCloudService.deleteBank(bankId).finally(function () {
             page.loadBanks()
             wx.showToast({
-              title: '\u5df2\u5220\u9664',
+              title: '已删除',
               icon: 'success'
             })
           })
@@ -238,7 +252,7 @@ Page({
         storage.removeBank(bankId)
         page.loadBanks()
         wx.showToast({
-          title: '\u5df2\u5220\u9664',
+          title: '已删除',
           icon: 'success'
         })
       }

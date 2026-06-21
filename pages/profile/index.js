@@ -47,6 +47,12 @@ Page({
   },
 
   onShow() {
+    if (this.getTabBar && this.getTabBar()) {
+      this.getTabBar().setData({
+        active: 2
+      })
+    }
+
     storage.initStorage()
     if (storage.isLoggedIn()) {
       personalDataService.syncAll().finally(function () {

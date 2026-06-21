@@ -329,6 +329,13 @@ Page({
     })
   },
 
+  showAiComingSoon() {
+    wx.showToast({
+      title: '此功能敬请期待',
+      icon: 'none'
+    })
+  },
+
   downloadTemplate(type) {
     const template = TEMPLATE_MAP[type]
     if (!template) {

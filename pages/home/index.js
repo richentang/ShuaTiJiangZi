@@ -8,20 +8,6 @@ function startOfDay(date) {
   return target.getTime()
 }
 
-function getGreeting() {
-  const hour = new Date().getHours()
-  if (hour < 6) {
-    return '夜深了，轻量复习一会儿吧'
-  }
-  if (hour < 12) {
-    return '早上好，开始今天的练习'
-  }
-  if (hour < 18) {
-    return '下午好，继续保持节奏'
-  }
-  return '晚上好，巩固今天的收获'
-}
-
 function getWeekDays() {
   const today = new Date()
   const day = today.getDay() || 7
@@ -63,46 +49,70 @@ function getBankCount(bank, questions) {
   }).length
 }
 
+function getMenuMetrics() {
+  const systemInfo = wx.getSystemInfoSync()
+  const statusBarHeight = systemInfo.statusBarHeight || 20
+
+  let menuButton = null
+  if (wx.getMenuButtonBoundingClientRect) {
+    menuButton = wx.getMenuButtonBoundingClientRect()
+  }
+
+  if (!menuButton || !menuButton.width) {
+    const navBarHeight = statusBarHeight + 88
+    return {
+      statusBarHeight: statusBarHeight,
+      navBarHeight: navBarHeight,
+      navContentHeight: 88,
+      navSideWidth: 160
+    }
+  }
+
+  const navContentHeight = menuButton.height + (menuButton.top - statusBarHeight) * 2
+  return {
+    statusBarHeight: statusBarHeight,
+    navBarHeight: statusBarHeight + navContentHeight,
+    navContentHeight: navContentHeight,
+    navSideWidth: Math.max(132, Math.round(systemInfo.windowWidth - menuButton.left) * 2)
+  }
+}
+
 Page({
   data: {
-    greeting: '',
+    notice: '刷题匠让每一道题都帮你拿分，题库、收藏和错题都会自动接上。',
+    recentBank: null,
+    hasBank: false,
+    activeRecentTab: 'recent',
+    recentList: [],
+    importList: [],
+    weekDays: [],
+    actionSheetVisible: false,
+    actionSheetActions: [],
+    actionTarget: null,
+    statusBarHeight: 20,
+    navBarHeight: 108,
+    navContentHeight: 88,
+    navSideWidth: 160,
     stats: {
       bankCount: 0,
       practiceableCount: 0,
       reviewCount: 0,
       favoriteCount: 0,
       todayMinutes: 0
-    },
-    weekDays: [],
-    recentBank: null,
-    hasBank: false,
-    notice: '最近更新了云端题库与学习数据同步能力',
-    banners: [
-      {
-        id: 'banner-ai',
-        title: 'AI 导入，持续进化',
-        desc: '后续可以继续接入 PDF、Word、Excel 智能导入',
-        image: ''
-      },
-      {
-        id: 'banner-pdf',
-        title: '支持文本快速导入',
-        desc: '复制题目文本，快速生成题库草稿',
-        image: ''
-      },
-      {
-        id: 'banner-review',
-        title: '错题自动沉淀',
-        desc: '收藏、错题、学习记录都已支持云端同步',
-        image: ''
-      }
-    ],
-    activeRecentTab: 'recent',
-    recentList: [],
-    importList: []
+    }
+  },
+
+  onLoad() {
+    this.setData(getMenuMetrics())
   },
 
   onShow() {
+    if (this.getTabBar && this.getTabBar()) {
+      this.getTabBar().setData({
+        active: 0
+      })
+    }
+
     storage.initStorage()
     if (storage.isLoggedIn()) {
       Promise.allSettled([
@@ -181,19 +191,18 @@ Page({
       : (importList.length ? importList[0] : null)
 
     this.setData({
-      greeting: getGreeting(),
+      recentBank: recentBank,
+      hasBank: !!recentBank,
+      weekDays: weekDays,
+      recentList: recentList,
+      importList: importList,
       stats: {
         bankCount: userBanks.length,
         practiceableCount: questions.length,
         reviewCount: wrongQuestions.length,
         favoriteCount: getFavoriteCount(),
         todayMinutes: sumTodayMinutes(records)
-      },
-      weekDays: weekDays,
-      recentBank: recentBank,
-      hasBank: !!recentBank,
-      recentList: recentList,
-      importList: importList
+      }
     })
   },
 
@@ -221,16 +230,76 @@ Page({
     })
   },
 
+  goFavorites() {
+    wx.navigateTo({
+      url: '/pages/favorites/index'
+    })
+  },
+
+  viewAllRecent() {
+    this.setData({
+      activeRecentTab: 'import'
+    })
+  },
+
   switchRecentTab(event) {
     this.setData({
       activeRecentTab: event.currentTarget.dataset.tab
     })
   },
 
-  goFavorites() {
-    wx.navigateTo({
-      url: '/pages/favorites/index'
+  openRecentActions(event) {
+    const dataset = event.currentTarget.dataset
+    const mode = dataset.mode
+    const item = {
+      id: dataset.id,
+      name: dataset.name
+    }
+
+    this.setData({
+      actionSheetVisible: true,
+      actionTarget: {
+        mode: mode,
+        item: item
+      },
+      actionSheetActions: [
+        {
+          name: mode === 'recent' ? '移出最近使用' : '删除题库',
+          color: '#8B1E22'
+        }
+      ]
     })
+  },
+
+  closeRecentActions() {
+    this.setData({
+      actionSheetVisible: false,
+      actionTarget: null
+    })
+  },
+
+  onRecentActionSelect() {
+    const actionTarget = this.data.actionTarget
+    this.closeRecentActions()
+
+    if (!actionTarget || !actionTarget.item) {
+      return
+    }
+
+    const mockEvent = {
+      currentTarget: {
+        dataset: {
+          id: actionTarget.item.id
+        }
+      }
+    }
+
+    if (actionTarget.mode === 'recent') {
+      this.removeRecentBank(mockEvent)
+      return
+    }
+
+    this.deleteBank(mockEvent)
   },
 
   removeRecentBank(event) {
@@ -242,7 +311,7 @@ Page({
     storage.saveRecentPracticeBankIds(nextIds)
     this.loadHomeData()
     wx.showToast({
-      title: '\u5df2\u79fb\u51fa',
+      title: '已移出',
       icon: 'success'
     })
   },
@@ -254,7 +323,7 @@ Page({
     wx.showModal({
       title: '删除题库',
       content: '题库和题目会一起删除，是否继续？',
-      confirmColor: '#EF4444',
+      confirmColor: '#8B1E22',
       success: function (res) {
         if (!res.confirm) {
           return

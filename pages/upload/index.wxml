@@ -1,16 +1,16 @@
 <view class="upload-page">
-  <view class="nav-bar">
-    <button class="back-btn" bindtap="goBack">
-      <van-icon name="arrow-left" size="38rpx" />
-    </button>
+  <view class="upload-nav">
+    <view class="nav-icon-btn nav-back-btn" bindtap="goBack">
+      <van-icon name="arrow-left" size="38rpx" color="#8B1E22" />
+    </view>
     <view class="nav-title">上传题目</view>
-    <view class="nav-placeholder"></view>
   </view>
 
   <view class="content-wrap">
     <view class="import-hero" bindtap="chooseImportDocument">
-      <view class="plus-circle">
-        <van-icon name="plus" size="58rpx" />
+      <view class="hero-glow"></view>
+      <view class="plus-box">
+        <van-icon name="plus" size="54rpx" color="#FFF8ED" />
       </view>
       <view class="hero-title">{{importing ? '正在解析文档' : '导入文档'}}</view>
       <view class="doc-icons">
@@ -19,41 +19,39 @@
         <view class="doc-icon text">T</view>
       </view>
       <view class="hero-desc">支持 Word、Excel、TXT、PDF 文件导入，每次都会先生成一个新的题库草稿。</view>
-      <view class="ai-row" catchtap="onToggleAi">
-        <view class="spark">AI</view>
-        <text>模板导入优先</text>
+      <view class="ai-row" catchtap="showAiComingSoon">
+        <view class="ai-label">
+          <van-icon name="star-o" size="24rpx" color="#FFF8ED" />
+          <text>AI 模板导入优先</text>
+        </view>
         <view class="ai-switch">
           <view class="switch-dot"></view>
         </view>
       </view>
     </view>
 
-    <view class="template-panel">
-      <view class="template-grid">
-        <view class="template-card" bindtap="downloadWordTemplate">
-          <view class="template-icon word">W</view>
-          <view class="template-text">Word 导入模板</view>
-        </view>
-        <view class="template-card" bindtap="downloadExcelTemplate">
-          <view class="template-icon excel">X</view>
-          <view class="template-text">Excel 导入模板</view>
-        </view>
-        <view class="template-card" bindtap="downloadTxtTemplate">
-          <view class="template-icon text">T</view>
-          <view class="template-text">TXT 导入模板</view>
-        </view>
-        <view class="template-card" bindtap="downloadPdfTemplate">
-          <view class="template-icon pdf">P</view>
-          <view class="template-text">PDF 导入模板</view>
-        </view>
+    <view class="template-grid">
+      <view class="template-card" bindtap="downloadWordTemplate">
+        <view class="template-icon word">W</view>
+        <view class="template-text">Word 导入模板</view>
+      </view>
+      <view class="template-card" bindtap="downloadExcelTemplate">
+        <view class="template-icon excel">X</view>
+        <view class="template-text">Excel 导入模板</view>
+      </view>
+      <view class="template-card" bindtap="downloadTxtTemplate">
+        <view class="template-icon text">T</view>
+        <view class="template-text">TXT 导入模板</view>
+      </view>
+      <view class="template-card" bindtap="downloadPdfTemplate">
+        <view class="template-icon pdf">P</view>
+        <view class="template-text">PDF 导入模板</view>
       </view>
     </view>
 
     <view class="target-card">
-      <view class="target-info">
-        <view class="target-label">新题库名称</view>
-        <view class="target-name">{{suggestedBankName || '导入后将自动用文件名创建新题库'}}</view>
-      </view>
+      <view class="target-label">新题库名称</view>
+      <view class="target-name">{{suggestedBankName || '导入后将自动...'}}</view>
     </view>
 
     <view class="manual-card">
@@ -61,7 +59,7 @@
         <view class="manual-title">模板文本导入</view>
         <view class="manual-actions">
           <text bindtap="fillSample">示例</text>
-          <text bindtap="clearText">清空</text>
+          <text class="clear-action" bindtap="clearText">清空</text>
         </view>
       </view>
       <textarea
@@ -69,9 +67,18 @@
         value="{{importText}}"
         maxlength="-1"
         placeholder="支持粘贴按 Word 或 Excel 模板整理的内容。生成草稿后可继续增删改查题目。"
+        placeholder-class="textarea-placeholder"
         bindinput="onTextInput"
       />
-      <button class="parse-btn" bindtap="createDraftFromText">生成题库草稿</button>
     </view>
+
+    <button class="parse-btn" bindtap="createDraftFromText">生成题库草稿</button>
+  </view>
+
+  <view class="puppet-watermark">
+    <view class="watermark-head"></view>
+    <view class="watermark-body"></view>
+    <view class="watermark-arm watermark-arm-left"></view>
+    <view class="watermark-arm watermark-arm-right"></view>
   </view>
 </view>

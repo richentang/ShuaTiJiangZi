@@ -1,5 +1,8 @@
 {
   "navigationBarTitleText": "背题",
-  "backgroundColor": "#F6F7FB",
-  "usingComponents": {}
+  "navigationStyle": "custom",
+  "backgroundColor": "#FFF9ED",
+  "usingComponents": {
+    "van-icon": "/miniprogram_npm/@vant/weapp/icon/index"
+  }
 }

@@ -3,15 +3,36 @@ Component({
     active: 0,
     list: [
       { pagePath: '/pages/home/index', text: '首页', icon: 'home-o' },
-      { pagePath: '/pages/bank/index', text: '题库', icon: 'apps-o' },
+      { pagePath: '/pages/bank/index', text: '题库', icon: 'description-o' },
       { pagePath: '/pages/profile/index', text: '我的', icon: 'user-o' }
     ]
   },
 
+  pageLifetimes: {
+    show() {
+      const pages = getCurrentPages()
+      const currentPage = pages[pages.length - 1]
+      const currentRoute = currentPage ? '/' + currentPage.route : ''
+      const active = this.data.list.findIndex(function (item) {
+        return item.pagePath === currentRoute
+      })
+
+      if (active >= 0 && active !== this.data.active) {
+        this.setData({
+          active: active
+        })
+      }
+    }
+  },
+
   methods: {
     onChange(event) {
-      const index = event.detail
+      const index = Number(event.currentTarget.dataset.index)
       const item = this.data.list[index]
+      if (!item) {
+        return
+      }
+
       wx.switchTab({
         url: item.pagePath
       })

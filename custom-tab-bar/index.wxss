@@ -1,1 +1,53 @@
-/* 自定义 tabBar 样式 */
+.custom-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 999;
+  padding: 0 24rpx calc(18rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(248, 240, 220, 0.96) 0%, rgba(245, 234, 210, 0.98) 100%);
+  box-shadow: 0 -8rpx 24rpx rgba(110, 83, 41, 0.08);
+}
+
+.custom-tabbar__inner {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  min-height: 108rpx;
+}
+
+.custom-tabbar__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 156rpx;
+  padding: 8rpx 0 0;
+}
+
+.custom-tabbar__icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 18rpx;
+}
+
+.custom-tabbar__label {
+  margin-top: 8rpx;
+  color: #8a7a67;
+  font-size: 20rpx;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.custom-tabbar__item.is-active .custom-tabbar__icon-wrap {
+  background: transparent;
+  box-shadow: none;
+}
+
+.custom-tabbar__item.is-active .custom-tabbar__label {
+  color: #b72b2c;
+  font-weight: 800;
+}

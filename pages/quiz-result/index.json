@@ -1,3 +1,8 @@
 {
-  "navigationBarTitleText": "本次练习"
+  "navigationBarTitleText": "本次练习",
+  "navigationStyle": "custom",
+  "backgroundColor": "#FFF9ED",
+  "usingComponents": {
+    "van-icon": "/miniprogram_npm/@vant/weapp/icon/index"
+  }
 }

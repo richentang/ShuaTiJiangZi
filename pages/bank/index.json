@@ -1,7 +1,8 @@
 {
   "navigationBarTitleText": "题库",
+  "navigationStyle": "custom",
   "enablePullDownRefresh": true,
-  "backgroundColor": "#D8EBFF",
+  "backgroundColor": "#FFF9ED",
   "usingComponents": {
     "van-swipe-cell": "/miniprogram_npm/@vant/weapp/swipe-cell/index"
   }

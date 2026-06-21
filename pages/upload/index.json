@@ -1,6 +1,8 @@
 {
   "navigationBarTitleText": "上传题目",
   "navigationStyle": "custom",
-  "backgroundColor": "#F6F7FB",
-  "usingComponents": {}
+  "backgroundColor": "#FFF9ED",
+  "usingComponents": {
+    "van-icon": "/miniprogram_npm/@vant/weapp/icon/index"
+  }
 }

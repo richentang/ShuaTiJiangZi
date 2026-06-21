@@ -1,63 +1,93 @@
-<view class="app-page recite-page">
-  <view wx:if="{{!currentQuestion}}" class="app-card empty-recite">
-    <view class="empty-title">暂无可背题目</view>
-    <view class="muted-text">请先在上传页添加题目到题库。</view>
-    <button class="primary-btn empty-btn" bindtap="goUpload">去上传</button>
+<view class="recite-page">
+  <view class="recite-nav" style="height: {{navHeight}}px;">
+    <view class="recite-nav-inner" style="top: {{navTop}}px;">
+      <view class="nav-left">
+        <view class="nav-back" bindtap="goBack">
+          <van-icon name="arrow-left" size="36rpx" color="#7D1017" />
+        </view>
+        <view class="nav-title">背题</view>
+      </view>
+      <view class="nav-right" style="padding-right: {{navSideWidth}}px;">
+        <view class="nav-action" bindtap="toggleFavorite">
+          <van-icon name="{{favorite ? 'star' : 'star-o'}}" size="50rpx" color="{{favorite ? '#7D1017' : '#58413F'}}" />
+        </view>
+      </view>
+    </view>
   </view>
 
-  <block wx:else>
-    <view class="recite-top">
-      <view>
-        <view class="recite-bank">{{bank.name}}</view>
-        <view class="tiny-text">{{currentIndex + 1}} / {{questions.length}}</view>
-      </view>
-      <button class="favorite-btn {{favorite ? 'active' : ''}}" bindtap="toggleFavorite">
-        <van-icon name="{{favorite ? 'star' : 'star-o'}}" size="36rpx" />
-      </button>
+  <view class="recite-content">
+    <view wx:if="{{isLoading}}" class="empty-recite">
+      <view class="empty-title">正在加载</view>
+      <view class="empty-desc">正在准备题目内容。</view>
     </view>
 
-    <van-progress percentage="{{progress}}" stroke-width="8" show-pivot="{{false}}" />
+    <view wx:elif="{{!currentQuestion}}" class="empty-recite">
+      <view class="empty-title">暂无可背题目</view>
+      <view class="empty-desc">请先在上传页添加题目到题库。</view>
+      <button class="empty-btn" bindtap="goUpload">去上传</button>
+    </view>
 
-    <view class="app-card hero-card recite-card">
-      <view class="recite-meta">
-        <view class="pill">{{currentQuestion.typeText}}</view>
-        <view class="tiny-text">背题模式</view>
-      </view>
-
-      <view wx:if="{{currentQuestion.materialLabel || currentQuestion.materialTitle || currentQuestion.materialContent}}" class="material-box">
-        <view wx:if="{{currentQuestion.materialLabel}}" class="material-label">{{currentQuestion.materialLabel}}</view>
-        <view wx:if="{{currentQuestion.materialTitle}}" class="material-title">{{currentQuestion.materialTitle}}</view>
-        <view wx:if="{{currentQuestion.materialContent}}" class="material-content">{{currentQuestion.materialContent}}</view>
-      </view>
-
-      <view class="question-title">{{currentQuestion.title}}</view>
-
-      <view wx:if="{{currentQuestion.optionList.length > 0}}" class="option-list">
-        <view wx:for="{{currentQuestion.optionList}}" wx:key="key" wx:for-item="option" class="option-row">
-          <view class="option-key">{{option.key}}</view>
-          <view class="option-text">{{option.text}}</view>
+    <block wx:else>
+      <view class="progress-section">
+        <view class="progress-head">
+          <view class="progress-copy">
+            <view class="progress-bank">{{bank.name}}</view>
+          </view>
+          <view class="progress-count">
+            <text class="current">{{currentIndex + 1}}</text>
+            <text class="total"> / {{questions.length}}</text>
+          </view>
+        </view>
+        <view class="progress-track">
+          <view class="progress-fill" style="width: {{progress}}%;"></view>
         </view>
       </view>
 
-      <button class="answer-toggle {{showAnswer ? 'open' : ''}}" bindtap="toggleAnswer">
-        <text>{{showAnswer ? '收起答案' : '查看答案'}}</text>
-        <van-icon name="{{showAnswer ? 'arrow-up' : 'arrow-down'}}" size="28rpx" />
-      </button>
-    </view>
+      <view class="question-card">
+        <view class="question-bg-mark"></view>
+        <view class="question-meta">
+          <view class="type-pill">{{currentQuestion.typeText}}</view>
+          <view class="mode-label">背题模式</view>
+        </view>
 
-    <view wx:if="{{showAnswer}}" class="app-card answer-card">
-      <view class="answer-title">参考答案</view>
-      <view class="answer-text">{{currentQuestion.answerText || '暂无参考答案'}}</view>
-      <view wx:if="{{currentQuestion.analysis}}" class="analysis">
-        解析：{{currentQuestion.analysis}}
+        <view wx:if="{{currentQuestion.materialLabel || currentQuestion.materialTitle || currentQuestion.materialContent}}" class="material-box">
+          <view wx:if="{{currentQuestion.materialLabel}}" class="material-label">{{currentQuestion.materialLabel}}</view>
+          <view wx:if="{{currentQuestion.materialTitle}}" class="material-title">{{currentQuestion.materialTitle}}</view>
+          <view wx:if="{{currentQuestion.materialContent}}" class="material-content">{{currentQuestion.materialContent}}</view>
+        </view>
+
+        <view class="question-title">{{currentQuestion.title}}</view>
+
+        <view wx:if="{{currentQuestion.optionList.length > 0}}" class="option-list">
+          <view wx:for="{{currentQuestion.optionList}}" wx:key="key" wx:for-item="option" class="option-row {{showAnswer && currentQuestion.answerText && currentQuestion.answerText.indexOf(option.key) > -1 ? 'correct' : ''}}">
+            <view class="option-key {{showAnswer && currentQuestion.answerText && currentQuestion.answerText.indexOf(option.key) > -1 ? 'correct' : ''}}">{{option.key}}</view>
+            <view class="option-text">{{option.text}}</view>
+            <van-icon wx:if="{{showAnswer && currentQuestion.answerText && currentQuestion.answerText.indexOf(option.key) > -1}}" name="checked" size="30rpx" color="#7D1017" />
+          </view>
+        </view>
+
+        <button class="answer-toggle" bindtap="toggleAnswer">
+          <text>{{showAnswer ? '收起答案' : '查看答案'}}</text>
+          <van-icon name="{{showAnswer ? 'arrow-up' : 'arrow-down'}}" size="26rpx" color="#FFF9ED" />
+        </button>
       </view>
-    </view>
 
-    <view class="bottom-actions">
-      <button class="ghost-btn nav-btn" bindtap="prevQuestion">上一题</button>
-      <button class="primary-btn nav-btn" bindtap="nextQuestion">
-        {{currentIndex + 1 == questions.length ? '完成' : '下一题'}}
-      </button>
-    </view>
-  </block>
+      <view wx:if="{{showAnswer}}" class="answer-card">
+        <view class="answer-head">参考答案</view>
+        <view class="answer-text">{{currentQuestion.answerText || '暂无参考答案'}}</view>
+        <view wx:if="{{currentQuestion.analysis}}" class="analysis-wrap">
+          <view class="analysis-label">
+            <van-icon name="description" size="24rpx" color="#C49722" />
+            <text>解析</text>
+          </view>
+          <view class="analysis-text">解析：{{currentQuestion.analysis}}</view>
+        </view>
+      </view>
+
+      <view class="bottom-actions">
+        <button class="nav-btn nav-btn-ghost" bindtap="prevQuestion">上一题</button>
+        <button class="nav-btn nav-btn-primary" bindtap="nextQuestion">{{currentIndex + 1 == questions.length ? '完成' : '下一题'}}</button>
+      </view>
+    </block>
+  </view>
 </view>
