@@ -161,6 +161,131 @@ function bytesToLatin1(bytes) {
   return text
 }
 
+function bytesToUtf8(bytes) {
+  if (typeof TextDecoder === 'function') {
+    try {
+      return new TextDecoder('utf-8').decode(bytes)
+    } catch (error) {
+      // ignore and fallback below
+    }
+  }
+
+  let encoded = ''
+  const chunkSize = 2048
+
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize)
+    for (let j = 0; j < chunk.length; j += 1) {
+      encoded += '%' + chunk[j].toString(16).padStart(2, '0')
+    }
+  }
+
+  try {
+    return decodeURIComponent(encoded)
+  } catch (error) {
+    return bytesToLatin1(bytes)
+  }
+}
+
+function readUInt16LE(bytes, offset) {
+  return bytes[offset] | (bytes[offset + 1] << 8)
+}
+
+function readUInt32LE(bytes, offset) {
+  return (
+    bytes[offset] |
+    (bytes[offset + 1] << 8) |
+    (bytes[offset + 2] << 16) |
+    (bytes[offset + 3] << 24)
+  ) >>> 0
+}
+
+function normalizeZipEntryName(name) {
+  return String(name || '').replace(/^\/+/, '')
+}
+
+function findZipEndRecord(bytes) {
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i -= 1) {
+    if (
+      bytes[i] === 0x50 &&
+      bytes[i + 1] === 0x4b &&
+      bytes[i + 2] === 0x05 &&
+      bytes[i + 3] === 0x06
+    ) {
+      return i
+    }
+  }
+
+  return -1
+}
+
+function extractZipEntries(buffer) {
+  const bytes = new Uint8Array(buffer)
+  const eocdOffset = findZipEndRecord(bytes)
+
+  if (eocdOffset === -1) {
+    throw new Error('文件压缩结构无法识别')
+  }
+
+  const centralDirectorySize = readUInt32LE(bytes, eocdOffset + 12)
+  const centralDirectoryOffset = readUInt32LE(bytes, eocdOffset + 16)
+  const entries = {}
+  let cursor = centralDirectoryOffset
+  const end = centralDirectoryOffset + centralDirectorySize
+
+  while (cursor + 46 <= end && cursor + 46 <= bytes.length) {
+    if (
+      bytes[cursor] !== 0x50 ||
+      bytes[cursor + 1] !== 0x4b ||
+      bytes[cursor + 2] !== 0x01 ||
+      bytes[cursor + 3] !== 0x02
+    ) {
+      break
+    }
+
+    const compressionMethod = readUInt16LE(bytes, cursor + 10)
+    const compressedSize = readUInt32LE(bytes, cursor + 20)
+    const fileNameLength = readUInt16LE(bytes, cursor + 28)
+    const extraLength = readUInt16LE(bytes, cursor + 30)
+    const commentLength = readUInt16LE(bytes, cursor + 32)
+    const localHeaderOffset = readUInt32LE(bytes, cursor + 42)
+    const fileNameBytes = bytes.slice(cursor + 46, cursor + 46 + fileNameLength)
+    const fileName = normalizeZipEntryName(bytesToUtf8(fileNameBytes))
+    const localNameLength = readUInt16LE(bytes, localHeaderOffset + 26)
+    const localExtraLength = readUInt16LE(bytes, localHeaderOffset + 28)
+    const dataStart = localHeaderOffset + 30 + localNameLength + localExtraLength
+    const compressedData = bytes.slice(dataStart, dataStart + compressedSize)
+    let fileBytes
+
+    if (compressionMethod === 0) {
+      fileBytes = compressedData
+    } else if (compressionMethod === 8) {
+      fileBytes = pako.inflateRaw(compressedData)
+    } else {
+      fileBytes = null
+    }
+
+    if (fileBytes) {
+      entries[fileName] = fileBytes
+    }
+
+    cursor += 46 + fileNameLength + extraLength + commentLength
+  }
+
+  return entries
+}
+
+function readZipTextEntry(entries, candidates) {
+  for (let i = 0; i < candidates.length; i += 1) {
+    const target = normalizeZipEntryName(candidates[i])
+    if (entries[target]) {
+      return bytesToUtf8(entries[target])
+    }
+  }
+
+  return ''
+}
+
 function parsePdfObjects(pdfText) {
   const objects = {}
   const objectReg = /(\d+)\s+0\s+obj\s*([\s\S]*?)\s*endobj/g
@@ -687,28 +812,22 @@ function extractSheetPaths(workbookXml, relsXml) {
   return paths.length ? paths : ['/xl/worksheets/sheet1.xml']
 }
 
-function extractXlsxText(targetPath, fallbackName) {
-  return readFile(targetPath + '/xl/sharedStrings.xml', 'utf8').catch(function () {
-    return ''
-  }).then(function (sharedStringsXml) {
-    const sharedStrings = extractSharedStrings(sharedStringsXml)
+function extractXlsxTextFromEntries(entries, fallbackName) {
+  const sharedStringsXml = readZipTextEntry(entries, ['xl/sharedStrings.xml'])
+  const sharedStrings = extractSharedStrings(sharedStringsXml)
+  const workbookXml = readZipTextEntry(entries, ['xl/workbook.xml'])
+  const relsXml = readZipTextEntry(entries, ['xl/_rels/workbook.xml.rels'])
+  const sheetPaths = extractSheetPaths(workbookXml, relsXml)
+  const texts = sheetPaths.map(function (sheetPath) {
+    const sheetXml = readZipTextEntry(entries, [
+      sheetPath,
+      sheetPath.replace(/^\/+/, ''),
+      'xl/' + sheetPath.replace(/^\/+/, '').replace(/^xl\//, '')
+    ])
+    return sheetXml ? rowsToQuestionText(extractXlsxRows(sheetXml, sharedStrings), fallbackName) : ''
+  }).filter(Boolean)
 
-    return Promise.all([
-      readFile(targetPath + '/xl/workbook.xml', 'utf8').catch(function () { return '' }),
-      readFile(targetPath + '/xl/_rels/workbook.xml.rels', 'utf8').catch(function () { return '' })
-    ]).then(function (files) {
-      const sheetPaths = extractSheetPaths(files[0], files[1])
-      return Promise.all(sheetPaths.map(function (sheetPath) {
-        return readFile(targetPath + sheetPath, 'utf8').then(function (sheetXml) {
-          return rowsToQuestionText(extractXlsxRows(sheetXml, sharedStrings), fallbackName)
-        }).catch(function () {
-          return ''
-        })
-      })).then(function (texts) {
-        return normalizeText(texts.filter(Boolean).join('\n\n'))
-      })
-    })
-  })
+  return normalizeText(texts.join('\n\n'))
 }
 
 function unescapePdfString(value) {
@@ -938,16 +1057,28 @@ function readTextFromFile(file) {
   }
 
   if (ext === 'docx') {
-    const targetPath = wx.env.USER_DATA_PATH + '/docx-import-' + Date.now()
-    return unzipFile(file.path, targetPath).then(function () {
-      return readFile(targetPath + '/word/document.xml', 'utf8')
-    }).then(extractDocxText)
+    return readFile(file.path).then(function (buffer) {
+      const entries = extractZipEntries(buffer)
+      const documentXml = readZipTextEntry(entries, ['word/document.xml'])
+
+      if (!documentXml) {
+        throw new Error('未读取到 Word 正文内容，请确认文件未损坏。')
+      }
+
+      return extractDocxText(documentXml)
+    })
   }
 
   if (ext === 'xlsx') {
-    const targetPath = wx.env.USER_DATA_PATH + '/xlsx-import-' + Date.now()
-    return unzipFile(file.path, targetPath).then(function () {
-      return extractXlsxText(targetPath, stripExt(file.name || file.path))
+    return readFile(file.path).then(function (buffer) {
+      const entries = extractZipEntries(buffer)
+      const text = extractXlsxTextFromEntries(entries, stripExt(file.name || file.path))
+
+      if (!text) {
+        throw new Error('未读取到 Excel 表格内容，请确认工作表中已填写题目。')
+      }
+
+      return text
     })
   }
 

@@ -1,10 +1,19 @@
 <view class="import-page">
-  <view class="top-bar">
-    <button class="back-btn" bindtap="goBack">
-      <van-icon name="arrow-left" size="42rpx" />
-    </button>
-    <view class="page-title">{{bankName || '题库预览'}}</view>
-    <view class="nav-placeholder"></view>
+  <view class="draft-nav" style="height: {{navHeight}}px;">
+    <view class="draft-nav-inner" style="top: {{navTop}}px;">
+      <button class="nav-back" bindtap="goBack">
+        <van-icon name="arrow-left" size="34rpx" color="#7D1017" />
+      </button>
+      <view class="page-title">{{bankName || '题库预览'}}</view>
+      <view class="nav-actions">
+        <button class="nav-dot-btn" bindtap="addQuestion">
+          <van-icon name="ellipsis" size="28rpx" color="#2D2018" />
+        </button>
+        <button class="nav-circle-btn" bindtap="addQuestion">
+          <view class="nav-circle-core"></view>
+        </button>
+      </view>
+    </view>
   </view>
 
   <scroll-view class="tab-scroll" scroll-x enable-flex show-scrollbar="{{false}}">
@@ -26,16 +35,8 @@
       <view wx:for="{{filteredQuestions}}" wx:key="id" class="question-block">
         <view class="question-head">
           <view class="question-badge-row">
-            <text class="question-no">{{item.order}}.</text>
-            <view class="question-badge">{{item.typeText}}</view>
-          </view>
-          <view class="question-actions">
-            <button class="icon-btn" data-id="{{item.id}}" catchtap="openEditor">
-              <van-icon name="edit" size="42rpx" color="#2490FF" />
-            </button>
-            <button class="icon-btn" data-id="{{item.id}}" catchtap="removeQuestion">
-              <van-icon name="delete-o" size="42rpx" color="#D7DCE3" />
-            </button>
+            <text class="question-no">{{item.order < 10 ? ('0' + item.order) : item.order}}</text>
+            <view class="question-badge">[{{item.typeText === '单选题' || item.typeText === '多选题' ? '选' : (item.typeText === '填空题' ? '填' : (item.typeText === '判断题' ? '判' : '答'))}}]</view>
           </view>
         </view>
 
@@ -49,18 +50,29 @@
 
         <view wx:if="{{item.optionList.length > 0}}" class="option-list">
           <view wx:for="{{item.optionList}}" wx:key="key" wx:for-item="option" class="option-line">
-            {{option.key}}. {{option.text}}
+            <text class="option-key">{{option.key}}.</text>
+            <text class="option-text">{{option.text}}</text>
           </view>
         </view>
 
         <view class="answer-box">[答案] {{item.answerText || '暂无答案'}}</view>
+
+        <view class="question-actions">
+          <button class="icon-btn" data-id="{{item.id}}" catchtap="openEditor">
+            <van-icon name="edit" size="20rpx" color="#B28A63" />
+          </button>
+          <button class="icon-btn" data-id="{{item.id}}" catchtap="removeQuestion">
+            <van-icon name="delete-o" size="20rpx" color="#B28A63" />
+          </button>
+        </view>
       </view>
     </view>
   </scroll-view>
 
   <view class="bottom-bar">
     <button class="upload-btn {{importing ? 'uploading' : ''}}" disabled="{{importing}}" bindtap="confirmImport">
-      {{importing ? '上传中...' : '立即上传'}}
+      <van-icon name="upgrade" size="22rpx" color="#FFF4E3" />
+      <text>{{importing ? '提交中...' : '立即提交'}}</text>
     </button>
   </view>
 
@@ -68,20 +80,23 @@
     <view class="editor-panel">
       <scroll-view class="editor-scroll" scroll-y enable-flex show-scrollbar="{{false}}">
         <view class="editor-sheet">
-          <view class="editor-row picker-row">
-            <view class="field-label"><text class="required">*</text>题型</view>
+          <view class="editor-section editor-section-plain">
+            <view class="field-title"><text class="field-dot"></text><text>题型</text></view>
             <picker mode="selector" range="{{typeOptions}}" range-key="label" value="{{editor.typeIndex || 0}}" bindchange="onEditorTypeChange">
-              <view class="picker-value">
+              <view class="editor-card picker-card">
                 <text>{{editor.typeText || '选择题型'}}</text>
-                <van-icon name="arrow" size="28rpx" color="#AEB6C2" />
+                <view class="picker-arrows">
+                  <van-icon name="arrow-up" size="20rpx" color="#9E2A2B" />
+                  <van-icon name="arrow-down" size="20rpx" color="#9E2A2B" />
+                </view>
               </view>
             </picker>
           </view>
 
-          <view class="editor-section">
-            <view class="field-label"><text class="required">*</text>题干</view>
+          <view class="editor-section editor-section-plain">
+            <view class="field-title"><text class="field-dot"></text><text>题干</text></view>
             <textarea
-              class="editor-textarea question-input"
+              class="editor-card editor-textarea question-input"
               value="{{editor.title}}"
               maxlength="-1"
               placeholder="请输入题干"
@@ -89,51 +104,65 @@
             />
           </view>
 
-          <view wx:if="{{editor.type == 'single' || editor.type == 'multiple' || editor.type == 'judge'}}" class="editor-section">
-            <view class="field-row">
-              <view class="field-label"><text class="required">*</text>选项</view>
-              <view class="field-tip">请选择答案</view>
-            </view>
+          <view wx:if="{{editor.type == 'single' || editor.type == 'multiple' || editor.type == 'judge'}}" class="editor-section editor-section-plain">
+            <view class="field-title"><text class="field-dot"></text><text>选项</text></view>
 
-            <view wx:for="{{editor.options}}" wx:key="id" wx:for-item="option" wx:for-index="optionIndex" class="option-editor-row">
-              <button class="remove-mark" data-index="{{optionIndex}}" bindtap="removeChoiceOption">-</button>
-              <view class="option-editor-key">{{option.key}}.</view>
-              <input
-                class="option-editor-input"
-                value="{{option.text}}"
-                placeholder="输入选项内容"
-                data-index="{{optionIndex}}"
-                bindinput="onOptionInput"
-              />
-              <button class="answer-toggle {{option.checked ? 'checked' : ''}}" data-index="{{optionIndex}}" bindtap="toggleOptionAnswer"></button>
+            <view wx:for="{{editor.options}}" wx:key="id" wx:for-item="option" wx:for-index="optionIndex" class="heritage-option-row">
+              <view class="heritage-option-key">{{option.key}}</view>
+              <view class="heritage-option-main {{option.checked ? 'is-answer' : ''}}">
+                <input
+                  class="heritage-option-input"
+                  value="{{option.text}}"
+                  placeholder="请输入选项内容"
+                  data-index="{{optionIndex}}"
+                  bindinput="onOptionInput"
+                />
+                <view
+                  class="heritage-answer-check {{option.checked ? 'checked' : ''}}"
+                  data-index="{{optionIndex}}"
+                  catchtap="toggleOptionAnswer"
+                >
+                  <van-icon wx:if="{{option.checked}}" name="success" size="10rpx" color="#FFF8ED" />
+                </view>
+              </view>
+              <button class="heritage-delete-btn" data-index="{{optionIndex}}" bindtap="removeChoiceOption">
+                <van-icon name="delete-o" size="24rpx" color="#9E2A2B" />
+              </button>
             </view>
 
             <view wx:if="{{editor.type != 'judge'}}" class="option-add-row">
-              <button class="add-line-btn" bindtap="addChoiceOption">
-                <view class="add-icon">+</view>
-                <text>添加选项</text>
+              <button class="heritage-add-btn" bindtap="addChoiceOption">
+                <view class="heritage-add-inner">
+                  <van-icon name="add-o" size="26rpx" color="#826561" />
+                  <text>添加选项</text>
+                </view>
               </button>
             </view>
           </view>
 
-          <view wx:if="{{editor.type == 'fill'}}" class="editor-section">
-            <view class="field-label"><text class="required">*</text>答案</view>
+          <view wx:if="{{editor.type == 'fill'}}" class="editor-section editor-section-plain">
+            <view class="field-title"><text class="field-dot"></text><text>答案</text></view>
 
-            <view wx:for="{{editor.answerItems}}" wx:key="id" wx:for-item="answer" wx:for-index="answerIndex" class="option-editor-row">
-              <button class="remove-mark" data-index="{{answerIndex}}" bindtap="removeFillAnswer">-</button>
+            <view wx:for="{{editor.answerItems}}" wx:key="id" wx:for-item="answer" wx:for-index="answerIndex" class="fill-answer-row">
+              <view class="fill-answer-index">{{answerIndex + 1}}</view>
               <input
-                class="fill-answer-input"
+                class="editor-card fill-answer-box"
                 value="{{answer.text}}"
                 placeholder="输入一个空的答案"
                 data-index="{{answerIndex}}"
                 bindinput="onFillAnswerInput"
               />
+              <button class="heritage-delete-btn" data-index="{{answerIndex}}" bindtap="removeFillAnswer">
+                <van-icon name="delete-o" size="24rpx" color="#9E2A2B" />
+              </button>
             </view>
 
             <view class="option-add-row">
-              <button class="add-line-btn" bindtap="addFillAnswer">
-                <view class="add-icon">+</view>
-                <text>添加一个空</text>
+              <button class="heritage-add-btn" bindtap="addFillAnswer">
+                <view class="heritage-add-inner">
+                  <van-icon name="add-o" size="26rpx" color="#826561" />
+                  <text>添加一个空</text>
+                </view>
               </button>
             </view>
 
@@ -155,10 +184,10 @@
             </view>
           </view>
 
-          <view wx:if="{{editor.type == 'essay'}}" class="editor-section">
-            <view class="field-label"><text class="required">*</text>答案</view>
+          <view wx:if="{{editor.type == 'essay'}}" class="editor-section editor-section-plain">
+            <view class="field-title"><text class="field-dot"></text><text>答案</text></view>
             <textarea
-              class="editor-textarea answer-input"
+              class="editor-card editor-textarea answer-input"
               value="{{editor.answerText}}"
               maxlength="-1"
               placeholder="请输入参考答案"
@@ -166,10 +195,10 @@
             />
           </view>
 
-          <view class="editor-section">
-            <view class="field-label">解析</view>
+          <view class="editor-section editor-section-plain">
+            <view class="field-title"><text class="field-dot"></text><text>解析</text></view>
             <textarea
-              class="editor-textarea analysis-input"
+              class="editor-card editor-textarea analysis-input"
               value="{{editor.analysis}}"
               maxlength="-1"
               placeholder="请输入试题解析"
@@ -177,18 +206,18 @@
             />
           </view>
 
-          <view class="editor-section">
+          <view class="editor-section editor-link-group">
             <view class="field-link">选择章节 <van-icon name="arrow" size="28rpx" color="#AEB6C2" /></view>
             <view class="field-link">编辑章节 <van-icon name="arrow" size="28rpx" color="#AEB6C2" /></view>
             <view class="field-link">难度 <van-icon name="arrow" size="28rpx" color="#AEB6C2" /></view>
           </view>
 
-          <view wx:if="{{editor.materialLabel || editor.materialTitle || editor.materialContent || editor.type == 'essay'}}" class="editor-section">
-            <view class="field-label">材料信息</view>
-            <input class="editor-inline-input" value="{{editor.materialLabel}}" placeholder="材料标签" bindinput="onEditorMaterialLabelInput" />
-            <input class="editor-inline-input" value="{{editor.materialTitle}}" placeholder="材料标题" bindinput="onEditorMaterialTitleInput" />
+          <view wx:if="{{editor.materialLabel || editor.materialTitle || editor.materialContent || editor.type == 'essay'}}" class="editor-section editor-section-plain">
+            <view class="field-title"><text class="field-dot"></text><text>材料信息</text></view>
+            <input class="editor-card editor-inline-input" value="{{editor.materialLabel}}" placeholder="材料标签" bindinput="onEditorMaterialLabelInput" />
+            <input class="editor-card editor-inline-input" value="{{editor.materialTitle}}" placeholder="材料标题" bindinput="onEditorMaterialTitleInput" />
             <textarea
-              class="editor-textarea analysis-input"
+              class="editor-card editor-textarea analysis-input"
               value="{{editor.materialContent}}"
               maxlength="-1"
               placeholder="材料正文"

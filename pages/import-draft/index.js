@@ -12,6 +12,30 @@ const TYPE_OPTIONS = [
 
 const TAB_ORDER = ['single', 'multiple', 'judge', 'fill', 'essay']
 
+function getNavMetrics() {
+  const systemInfo = wx.getSystemInfoSync()
+  const statusBarHeight = systemInfo.statusBarHeight || 20
+
+  let menuButton = null
+  if (wx.getMenuButtonBoundingClientRect) {
+    menuButton = wx.getMenuButtonBoundingClientRect()
+  }
+
+  if (!menuButton || !menuButton.width) {
+    return {
+      statusBarHeight: statusBarHeight,
+      navHeight: statusBarHeight + 88,
+      navTop: statusBarHeight + 24
+    }
+  }
+
+  return {
+    statusBarHeight: statusBarHeight,
+    navHeight: statusBarHeight + menuButton.height + (menuButton.top - statusBarHeight) * 2,
+    navTop: menuButton.top
+  }
+}
+
 function getTypeOption(type) {
   return TYPE_OPTIONS.find(function (item) {
     return item.value === type
@@ -265,10 +289,17 @@ Page({
     filteredQuestions: [],
     tabs: [],
     activeTab: 'all',
+    statusBarHeight: 20,
+    navHeight: 108,
+    navTop: 44,
     showEditor: false,
     editor: null,
     typeOptions: TYPE_OPTIONS,
     importing: false
+  },
+
+  onLoad() {
+    this.setData(getNavMetrics())
   },
 
   onShow() {

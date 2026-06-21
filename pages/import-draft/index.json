@@ -1,6 +1,9 @@
 {
   "navigationBarTitleText": "题库草稿",
   "navigationStyle": "custom",
-  "backgroundColor": "#F6F7FB",
-  "usingComponents": {}
+  "backgroundColor": "#FFF9ED",
+  "usingComponents": {
+    "van-icon": "/miniprogram_npm/@vant/weapp/icon/index",
+    "van-popup": "/miniprogram_npm/@vant/weapp/popup/index"
+  }
 }
