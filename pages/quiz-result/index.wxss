@@ -63,7 +63,7 @@
 }
 
 .result-content {
-  padding: 156rpx 20rpx 0;
+  padding: 196rpx 20rpx 0;
 }
 
 .result-empty {

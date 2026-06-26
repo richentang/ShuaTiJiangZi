@@ -1,0 +1,164 @@
+const storage = require('../../utils/storage')
+
+function getNavMetrics() {
+  const systemInfo = wx.getSystemInfoSync()
+  const statusBarHeight = systemInfo.statusBarHeight || 20
+
+  let menuButton = null
+  if (wx.getMenuButtonBoundingClientRect) {
+    menuButton = wx.getMenuButtonBoundingClientRect()
+  }
+
+  if (!menuButton || !menuButton.width) {
+    return {
+      navHeight: statusBarHeight + 88,
+      navTop: statusBarHeight + 24
+    }
+  }
+
+  return {
+    navHeight: statusBarHeight + menuButton.height + (menuButton.top - statusBarHeight) * 2,
+    navTop: menuButton.top
+  }
+}
+
+function formatCacheSize() {
+  try {
+    const info = wx.getStorageInfoSync()
+    const kb = Number(info.currentSize || 0)
+    if (kb >= 1024) {
+      return (kb / 1024).toFixed(1) + ' 兆'
+    }
+    return kb + ' KB'
+  } catch (error) {
+    return '0 KB'
+  }
+}
+
+Page({
+  data: {
+    navHeight: 108,
+    navTop: 44,
+    themeColor: '#8B1E22',
+    themeLabel: '朱砂御红',
+    cacheSizeText: '0 KB',
+    settings: {}
+  },
+
+  onLoad() {
+    this.setData(getNavMetrics())
+  },
+
+  onShow() {
+    storage.initStorage()
+    this.loadSettings()
+  },
+
+  loadSettings() {
+    const settings = storage.getSettings() || {}
+    this.setData({
+      settings,
+      cacheSizeText: formatCacheSize()
+    })
+  },
+
+  goBack() {
+    const pages = getCurrentPages()
+    if (pages.length > 1) {
+      wx.navigateBack({
+        delta: 1
+      })
+      return
+    }
+
+    wx.switchTab({
+      url: '/pages/profile/index'
+    })
+  },
+
+  chooseThemeColor() {
+    wx.showToast({
+      title: '主题切换敬请期待',
+      icon: 'none'
+    })
+  },
+
+  clearLocalCache() {
+    const page = this
+
+    wx.showModal({
+      title: '清理本地缓存',
+      content: '将清除草稿、最近使用等缓存数据并重新统计空间，不会删除题库和题目。',
+      confirmText: '立即清理',
+      confirmColor: '#9E2A2B',
+      success(res) {
+        if (!res.confirm) {
+          return
+        }
+
+        try {
+          storage.clearImportDraft()
+          storage.saveRecentPracticeBankIds([])
+          page.loadSettings()
+          wx.showToast({
+            title: '缓存已清理',
+            icon: 'success'
+          })
+        } catch (error) {
+          wx.showToast({
+            title: '清理失败',
+            icon: 'none'
+          })
+        }
+      }
+    })
+  },
+
+  toggleNotice() {
+    wx.showToast({
+      title: '通知提醒敬请期待',
+      icon: 'none'
+    })
+  },
+
+  openPracticeSettings() {
+    wx.showToast({
+      title: '刷题设置敬请期待',
+      icon: 'none'
+    })
+  },
+
+  showAbout() {
+    wx.showModal({
+      title: '关于刷题匠',
+      content: '刷题匠 2.4.0\n传古承新，助你高效复习与练题。',
+      showCancel: false,
+      confirmColor: '#9E2A2B'
+    })
+  },
+
+  logout() {
+    wx.showModal({
+      title: '退出登录',
+      content: '确认退出当前账号吗？本地学习数据会继续保留。',
+      confirmText: '退出',
+      confirmColor: '#9E2A2B',
+      success(res) {
+        if (!res.confirm) {
+          return
+        }
+
+        storage.clearLoginState()
+        wx.showToast({
+          title: '已退出登录',
+          icon: 'success'
+        })
+        setTimeout(function () {
+          wx.reLaunch({
+            url: '/pages/login/index'
+          })
+        }, 300)
+      }
+    })
+  }
+})

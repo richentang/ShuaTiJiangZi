@@ -63,7 +63,7 @@
 }
 
 .review-content {
-  padding: 156rpx 20rpx 32rpx;
+  padding: 188rpx 20rpx 32rpx;
 }
 
 .review-page-title {

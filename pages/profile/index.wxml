@@ -99,7 +99,7 @@
 
     <view class="profile-menu-divider"></view>
 
-    <view class="profile-menu-item" bindtap="clearLocalData">
+    <view class="profile-menu-item" bindtap="goSettings">
       <view class="profile-menu-icon">
         <van-icon name="setting-o" size="38rpx" color="#745B00" />
       </view>

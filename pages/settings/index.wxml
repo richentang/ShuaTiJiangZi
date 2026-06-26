@@ -1,0 +1,91 @@
+<view class="settings-page">
+  <view class="settings-nav" style="height: {{navHeight}}px;">
+    <view class="settings-nav-inner" style="top: {{navTop}}px;">
+      <view class="nav-left">
+        <view class="nav-back" bindtap="goBack">
+          <van-icon name="arrow-left" size="34rpx" color="#9E2A2B" />
+        </view>
+      </view>
+      <view class="nav-title">设置</view>
+    </view>
+  </view>
+
+  <view class="settings-content">
+    <view class="settings-title-row">
+      <view class="title-line"></view>
+    </view>
+
+    <view class="settings-list">
+      <view class="settings-card" bindtap="chooseThemeColor">
+        <view class="settings-icon">
+          <van-icon name="brush-o" size="34rpx" color="#9E2A2B" />
+        </view>
+        <view class="settings-main">
+          <view class="settings-name">主题颜色</view>
+          <view class="settings-desc">{{themeLabel}}</view>
+        </view>
+        <view class="settings-right">
+          <view class="theme-preview" style="background: {{themeColor}};"></view>
+          <van-icon name="arrow" size="24rpx" color="#E3BBB5" />
+        </view>
+      </view>
+
+      <view class="settings-card" bindtap="clearLocalCache">
+        <view class="settings-icon">
+          <van-icon name="delete-o" size="34rpx" color="#9E2A2B" />
+        </view>
+        <view class="settings-main">
+          <view class="settings-name">清理本地缓存</view>
+          <view class="settings-desc">释放存储空间</view>
+        </view>
+        <view class="settings-right">
+          <view class="settings-value">{{cacheSizeText}}</view>
+          <van-icon name="arrow" size="24rpx" color="#E3BBB5" />
+        </view>
+      </view>
+
+      <view class="settings-card" bindtap="toggleNotice">
+        <view class="settings-icon">
+          <van-icon name="bell" size="34rpx" color="#9E2A2B" />
+        </view>
+        <view class="settings-main">
+          <view class="settings-name">消息通知</view>
+          <view class="settings-desc">日常练题提醒</view>
+        </view>
+        <view class="settings-right">
+          <van-icon name="arrow" size="24rpx" color="#E3BBB5" />
+        </view>
+      </view>
+
+      <view class="settings-card" bindtap="openPracticeSettings">
+        <view class="settings-icon">
+          <van-icon name="todo-list-o" size="34rpx" color="#9E2A2B" />
+        </view>
+        <view class="settings-main">
+          <view class="settings-name">刷题设置</view>
+          <view class="settings-desc">自定义您的练习偏好</view>
+        </view>
+        <view class="settings-right">
+          <van-icon name="arrow" size="24rpx" color="#E3BBB5" />
+        </view>
+      </view>
+
+      <view class="settings-card" bindtap="showAbout">
+        <view class="settings-icon">
+          <van-icon name="label-o" size="34rpx" color="#9E2A2B" />
+        </view>
+        <view class="settings-main">
+          <view class="settings-name">关于刷题匠</view>
+          <view class="settings-desc">版本 2.4.0 · 传古承新</view>
+        </view>
+        <view class="settings-right">
+          <van-icon name="arrow" size="24rpx" color="#E3BBB5" />
+        </view>
+      </view>
+    </view>
+
+    <button class="logout-btn" bindtap="logout">退出登录</button>
+
+    <view class="settings-footer">刷题匠</view>
+  </view>
+</view>

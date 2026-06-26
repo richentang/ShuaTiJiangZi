@@ -145,6 +145,12 @@ Page({
     })
   },
 
+  goSettings() {
+    wx.navigateTo({
+      url: '/pages/settings/index'
+    })
+  },
+
   clearLocalData() {
     const page = this
 
