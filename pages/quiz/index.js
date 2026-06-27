@@ -310,6 +310,7 @@ function getNavMetrics() {
 Page({
   data: {
     themeMode: 'day',
+    quizFontSize: 'large',
     isLoading: true,
     mode: 'bank',
     isReviewMode: false,
@@ -339,12 +340,10 @@ Page({
 
   onLoad(options) {
     storage.initStorage()
-    const settings = storage.getSettings() || {}
     this.questionStateMap = {}
     this.quizStartedAt = Date.now()
-    this.setData(Object.assign({}, getNavMetrics(), {
-      themeMode: settings.themeMode === 'night' ? 'night' : 'day'
-    }))
+    this.setData(Object.assign({}, getNavMetrics()))
+    this.applyDisplaySettings()
     const quizOptions = options || {}
 
     if (storage.isLoggedIn() && quizOptions.bankId) {
@@ -363,6 +362,18 @@ Page({
     }
 
     this.initQuiz(quizOptions)
+  },
+
+  onShow() {
+    this.applyDisplaySettings()
+  },
+
+  applyDisplaySettings() {
+    const settings = storage.getSettings() || {}
+    this.setData({
+      themeMode: settings.themeMode === 'night' ? 'night' : 'day',
+      quizFontSize: settings.quizFontSize === 'small' ? 'small' : 'large'
+    })
   },
 
   initQuiz(options) {

@@ -244,6 +244,11 @@
   white-space: pre-wrap;
 }
 
+.quiz-page.font-small .question-title {
+  font-size: 34rpx;
+  line-height: 1.58;
+}
+
 .option-list {
   display: flex;
   flex-direction: column;
@@ -321,6 +326,10 @@
   white-space: pre-wrap;
 }
 
+.quiz-page.font-small .option-text {
+  font-size: 24rpx;
+}
+
 .answer-area {
   margin-top: 30rpx;
 }
@@ -334,6 +343,11 @@
   color: #2a2119;
   font-size: 28rpx;
   line-height: 1.7;
+}
+
+.quiz-page.font-small .answer-textarea {
+  font-size: 24rpx;
+  line-height: 1.6;
 }
 
 .answer-textarea.compact {
@@ -399,6 +413,11 @@
   font-size: 28rpx;
   line-height: 1.72;
   white-space: pre-wrap;
+}
+
+.quiz-page.font-small .feedback-analysis {
+  font-size: 24rpx;
+  line-height: 1.64;
 }
 
 .submit-btn {

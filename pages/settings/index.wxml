@@ -34,6 +34,23 @@
         </view>
       </view>
 
+      <view class="settings-card">
+        <view class="settings-icon">
+          <van-icon name="todo-list-o" size="34rpx" color="#9E2A2B" />
+        </view>
+        <view class="settings-main">
+          <view class="settings-name">刷题设置</view>
+          <view class="settings-desc">{{fontSizeLabel}}</view>
+        </view>
+        <view class="settings-right">
+          <picker class="theme-picker" mode="selector" range="{{fontSizeOptions}}" range-key="label" value="{{fontSizeIndex}}" bindchange="onFontSizeChange">
+            <view class="theme-picker-trigger">
+              <van-icon name="arrow-down" size="24rpx" color="{{themeMode === 'night' ? '#8F7562' : '#E3BBB5'}}" />
+            </view>
+          </picker>
+        </view>
+      </view>
+
       <view class="settings-card" bindtap="clearLocalCache">
         <view class="settings-icon">
           <van-icon name="delete-o" size="34rpx" color="#9E2A2B" />
@@ -61,26 +78,13 @@
         </view>
       </view>
 
-      <view class="settings-card" bindtap="openPracticeSettings">
-        <view class="settings-icon">
-          <van-icon name="todo-list-o" size="34rpx" color="#9E2A2B" />
-        </view>
-        <view class="settings-main">
-          <view class="settings-name">刷题设置</view>
-          <view class="settings-desc">自定义您的练习偏好</view>
-        </view>
-        <view class="settings-right">
-          <van-icon name="arrow" size="24rpx" color="#E3BBB5" />
-        </view>
-      </view>
-
       <view class="settings-card" bindtap="showAbout">
         <view class="settings-icon">
           <van-icon name="label-o" size="34rpx" color="#9E2A2B" />
         </view>
         <view class="settings-main">
           <view class="settings-name">关于刷题匠</view>
-          <view class="settings-desc">版本 2.4.0 · 传古承新</view>
+          <view class="settings-desc">版本 2.4.0</view>
         </view>
         <view class="settings-right">
           <van-icon name="arrow" size="24rpx" color="#E3BBB5" />

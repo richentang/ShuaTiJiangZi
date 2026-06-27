@@ -13,6 +13,17 @@ const THEME_OPTIONS = [
   }
 ]
 
+const FONT_SIZE_OPTIONS = [
+  {
+    value: 'large',
+    label: '字体大'
+  },
+  {
+    value: 'small',
+    label: '字体小'
+  }
+]
+
 function getNavMetrics() {
   const systemInfo = wx.getSystemInfoSync()
   const statusBarHeight = systemInfo.statusBarHeight || 20
@@ -40,7 +51,7 @@ function formatCacheSize() {
     const info = wx.getStorageInfoSync()
     const kb = Number(info.currentSize || 0)
     if (kb >= 1024) {
-      return (kb / 1024).toFixed(1) + ' 兆'
+      return (kb / 1024).toFixed(1) + ' MB'
     }
     return kb + ' KB'
   } catch (error) {
@@ -57,6 +68,9 @@ Page({
     themeLabel: '白天模式',
     themeIndex: 0,
     themeOptions: THEME_OPTIONS,
+    fontSizeLabel: '字体大',
+    fontSizeIndex: 0,
+    fontSizeOptions: FONT_SIZE_OPTIONS,
     cacheSizeText: '0 KB',
     settings: {}
   },
@@ -76,14 +90,22 @@ Page({
     const theme = THEME_OPTIONS.find(function (item) {
       return item.value === themeMode
     }) || THEME_OPTIONS[0]
+    const fontSizeValue = settings.quizFontSize === 'small' ? 'small' : 'large'
+    const fontSize = FONT_SIZE_OPTIONS.find(function (item) {
+      return item.value === fontSizeValue
+    }) || FONT_SIZE_OPTIONS[0]
 
     this.setData({
-      settings,
+      settings: settings,
       themeMode: theme.value,
       themeColor: theme.color,
       themeLabel: theme.label,
       themeIndex: THEME_OPTIONS.findIndex(function (item) {
         return item.value === theme.value
+      }),
+      fontSizeLabel: fontSize.label,
+      fontSizeIndex: FONT_SIZE_OPTIONS.findIndex(function (item) {
+        return item.value === fontSize.value
       }),
       cacheSizeText: formatCacheSize()
     })
@@ -120,6 +142,25 @@ Page({
 
     wx.showToast({
       title: option.label + '已启用',
+      icon: 'none'
+    })
+  },
+
+  onFontSizeChange(event) {
+    const index = Number(event.detail.value || 0)
+    const option = FONT_SIZE_OPTIONS[index] || FONT_SIZE_OPTIONS[0]
+
+    storage.saveSettings({
+      quizFontSize: option.value
+    })
+
+    this.setData({
+      fontSizeLabel: option.label,
+      fontSizeIndex: index
+    })
+
+    wx.showToast({
+      title: option.label + '已设置',
       icon: 'none'
     })
   },
@@ -162,17 +203,10 @@ Page({
     })
   },
 
-  openPracticeSettings() {
-    wx.showToast({
-      title: '刷题设置敬请期待',
-      icon: 'none'
-    })
-  },
-
   showAbout() {
     wx.showModal({
       title: '关于刷题匠',
-      content: '刷题匠 2.4.0\n传古承新，助你高效复习与练题。',
+      content: '刷题匠 2.4.0\n助你高效复习与练题。',
       showCancel: false,
       confirmColor: '#9E2A2B'
     })
