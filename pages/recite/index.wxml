@@ -1,4 +1,4 @@
-<view class="recite-page">
+<view class="recite-page {{themeMode === 'night' ? 'night-mode' : 'day-mode'}}">
   <view class="recite-nav" style="height: {{navHeight}}px;">
     <view class="recite-nav-inner" style="top: {{navTop}}px;">
       <view class="nav-left">

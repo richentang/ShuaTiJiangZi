@@ -309,6 +309,7 @@ function getNavMetrics() {
 
 Page({
   data: {
+    themeMode: 'day',
     isLoading: true,
     mode: 'bank',
     isReviewMode: false,
@@ -338,9 +339,12 @@ Page({
 
   onLoad(options) {
     storage.initStorage()
+    const settings = storage.getSettings() || {}
     this.questionStateMap = {}
     this.quizStartedAt = Date.now()
-    this.setData(getNavMetrics())
+    this.setData(Object.assign({}, getNavMetrics(), {
+      themeMode: settings.themeMode === 'night' ? 'night' : 'day'
+    }))
     const quizOptions = options || {}
 
     if (storage.isLoggedIn() && quizOptions.bankId) {

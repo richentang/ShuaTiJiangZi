@@ -47,6 +47,7 @@ function filterBanksByKeyword(banks, keyword) {
 
 Page({
   data: {
+    themeMode: 'day',
     allBanks: [],
     visibleBanks: [],
     searchKeyword: '',
@@ -68,13 +69,20 @@ Page({
   },
 
   onShow() {
+    const settings = storage.getSettings() || {}
+    const themeMode = settings.themeMode === 'night' ? 'night' : 'day'
+
     if (this.getTabBar && this.getTabBar()) {
       this.getTabBar().setData({
-        active: 1
+        active: 1,
+        themeMode: themeMode
       })
     }
 
     storage.initStorage()
+    this.setData({
+      themeMode: themeMode
+    })
     this.loadBanks()
   },
 

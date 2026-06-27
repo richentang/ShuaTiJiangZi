@@ -480,3 +480,93 @@
   font-size: 28rpx;
   font-weight: 900;
 }
+
+.bank-page-shell.night-mode {
+  background:
+    radial-gradient(circle at 18% 18%, rgba(123, 52, 45, 0.24) 0, rgba(123, 52, 45, 0) 34%),
+    linear-gradient(180deg, #241816 0, #1c1412 220rpx, #17110f 100%);
+}
+
+.bank-page-shell.night-mode::before {
+  opacity: 0.12;
+  background-image:
+    linear-gradient(90deg, rgba(255, 236, 218, 0.04) 1rpx, transparent 1rpx),
+    linear-gradient(180deg, rgba(255, 236, 218, 0.03) 1rpx, transparent 1rpx);
+}
+
+.bank-page-shell.night-mode .search-box,
+.bank-page-shell.night-mode .category-card,
+.bank-page-shell.night-mode .bank-card,
+.bank-page-shell.night-mode .empty-panel {
+  border-color: rgba(255, 236, 218, 0.1);
+  box-shadow: 0 12rpx 26rpx rgba(0, 0, 0, 0.22);
+}
+
+.bank-page-shell.night-mode .search-box,
+.bank-page-shell.night-mode .category-card,
+.bank-page-shell.night-mode .bank-card,
+.bank-page-shell.night-mode .empty-panel,
+.bank-page-shell.night-mode .list-action-ghost {
+  background: #2b211d;
+}
+
+.bank-page-shell.night-mode .search-input,
+.bank-page-shell.night-mode .tab-item,
+.bank-page-shell.night-mode .category-name,
+.bank-page-shell.night-mode .bank-card-title,
+.bank-page-shell.night-mode .empty-panel__title {
+  color: #f6ebdd;
+}
+
+.bank-page-shell.night-mode .search-placeholder,
+.bank-page-shell.night-mode .bank-card-desc,
+.bank-page-shell.night-mode .learn-status,
+.bank-page-shell.night-mode .empty-panel__desc {
+  color: #c8b39d;
+}
+
+.bank-page-shell.night-mode .tab-item.active,
+.bank-page-shell.night-mode .section-title,
+.bank-page-shell.night-mode .section-more {
+  color: #d64d50;
+}
+
+.bank-page-shell.night-mode .tab-item.active::after,
+.bank-page-shell.night-mode .bank-list-title::before {
+  background: #c14a4d;
+}
+
+.bank-page-shell.night-mode .category-year,
+.bank-page-shell.night-mode .update-pill {
+  color: #d8a63a;
+}
+
+.bank-page-shell.night-mode .category-gold {
+  background: linear-gradient(180deg, #322925 0%, #2a221e 100%);
+}
+
+.bank-page-shell.night-mode .question-badge {
+  color: #f6ebdd;
+  background: rgba(212, 81, 84, 0.16);
+}
+
+.bank-page-shell.night-mode .update-pill {
+  border-color: rgba(216, 166, 58, 0.18);
+  background: rgba(216, 166, 58, 0.08);
+}
+
+.bank-page-shell.night-mode .list-action-ghost {
+  color: #f6ebdd;
+  border-color: rgba(255, 236, 218, 0.14);
+}
+
+.bank-page-shell.night-mode .list-action-primary,
+.bank-page-shell.night-mode .category-action {
+  background: linear-gradient(180deg, #d45154 0%, #b93b40 100%);
+  box-shadow: 0 12rpx 20rpx rgba(0, 0, 0, 0.24);
+}
+
+.bank-page-shell.night-mode .empty-panel__icon {
+  color: #c14a4d;
+  background: #2a221e;
+}

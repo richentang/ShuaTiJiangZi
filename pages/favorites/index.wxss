@@ -330,3 +330,70 @@
   font-size: 22rpx;
   font-weight: 800;
 }
+
+.review-shell.night-mode {
+  background:
+    radial-gradient(circle at 16% 18%, rgba(123, 52, 45, 0.24) 0, rgba(123, 52, 45, 0) 34%),
+    linear-gradient(180deg, #241816 0%, #17110f 100%);
+}
+
+.review-shell.night-mode::before {
+  opacity: 0.1;
+  background-image:
+    linear-gradient(90deg, rgba(255, 236, 218, 0.04) 1rpx, transparent 1rpx),
+    linear-gradient(180deg, rgba(255, 236, 218, 0.03) 1rpx, transparent 1rpx);
+}
+
+.review-shell.night-mode .review-nav,
+.review-shell.night-mode .review-card,
+.review-shell.night-mode .empty-review,
+.review-shell.night-mode .answer-block {
+  border-color: rgba(255, 236, 218, 0.1);
+}
+
+.review-shell.night-mode .review-nav,
+.review-shell.night-mode .review-card,
+.review-shell.night-mode .empty-review,
+.review-shell.night-mode .answer-block {
+  background: #2b211d;
+}
+
+.review-shell.night-mode .review-page-title,
+.review-shell.night-mode .review-list-title,
+.review-shell.night-mode .review-title,
+.review-shell.night-mode .empty-title {
+  color: #f6ebdd;
+}
+
+.review-shell.night-mode .nav-title,
+.review-shell.night-mode .review-bank,
+.review-shell.night-mode .answer-text,
+.review-shell.night-mode .remove-btn {
+  color: #d64d50;
+}
+
+.review-shell.night-mode .review-list-tip,
+.review-shell.night-mode .review-time,
+.review-shell.night-mode .answer-label,
+.review-shell.night-mode .analysis-text,
+.review-shell.night-mode .empty-desc {
+  color: #c8b39d;
+}
+
+.review-shell.night-mode .review-summary-card,
+.review-shell.night-mode .empty-btn {
+  background: linear-gradient(135deg, #d45154 0%, #b93b40 100%);
+}
+
+.review-shell.night-mode .summary-btn {
+  background: rgba(255, 236, 218, 0.12);
+}
+
+.review-shell.night-mode .review-pill {
+  color: #d8a63a;
+  background: rgba(216, 166, 58, 0.12);
+}
+
+.review-shell.night-mode .remove-btn {
+  background: rgba(193, 74, 77, 0.14);
+}

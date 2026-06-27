@@ -1,4 +1,4 @@
-<view class="review-shell">
+<view class="review-shell {{themeMode === 'night' ? 'night-mode' : 'day-mode'}}">
   <view class="review-nav" style="height: {{navHeight}}px;">
     <view class="review-nav-inner" style="top: {{navTop}}px;">
       <view class="nav-back" bindtap="goBack">

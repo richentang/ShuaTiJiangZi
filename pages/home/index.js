@@ -79,6 +79,7 @@ function getMenuMetrics() {
 
 Page({
   data: {
+    themeMode: 'day',
     notice: '刷题匠让每一道题都帮你拿分，题库、收藏和错题都会自动接上。',
     recentBank: null,
     hasBank: false,
@@ -107,13 +108,20 @@ Page({
   },
 
   onShow() {
+    const settings = storage.getSettings() || {}
+    const themeMode = settings.themeMode === 'night' ? 'night' : 'day'
+
     if (this.getTabBar && this.getTabBar()) {
       this.getTabBar().setData({
-        active: 0
+        active: 0,
+        themeMode: themeMode
       })
     }
 
     storage.initStorage()
+    this.setData({
+      themeMode: themeMode
+    })
     if (storage.isLoggedIn()) {
       Promise.allSettled([
         personalDataService.syncAll(),

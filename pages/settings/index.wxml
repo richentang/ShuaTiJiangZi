@@ -1,9 +1,9 @@
-<view class="settings-page">
+<view class="settings-page {{themeMode === 'night' ? 'night-mode' : 'day-mode'}}">
   <view class="settings-nav" style="height: {{navHeight}}px;">
     <view class="settings-nav-inner" style="top: {{navTop}}px;">
       <view class="nav-left">
         <view class="nav-back" bindtap="goBack">
-          <van-icon name="arrow-left" size="34rpx" color="#9E2A2B" />
+          <van-icon name="arrow-left" size="34rpx" color="{{themeMode === 'night' ? '#F6EBDD' : '#9E2A2B'}}" />
         </view>
       </view>
       <view class="nav-title">设置</view>
@@ -16,9 +16,9 @@
     </view>
 
     <view class="settings-list">
-      <view class="settings-card" bindtap="chooseThemeColor">
+      <view class="settings-card">
         <view class="settings-icon">
-          <van-icon name="brush-o" size="34rpx" color="#9E2A2B" />
+          <van-icon name="brush-o" size="34rpx" color="{{themeMode === 'night' ? '#C14A4D' : '#9E2A2B'}}" />
         </view>
         <view class="settings-main">
           <view class="settings-name">主题颜色</view>
@@ -26,7 +26,11 @@
         </view>
         <view class="settings-right">
           <view class="theme-preview" style="background: {{themeColor}};"></view>
-          <van-icon name="arrow" size="24rpx" color="#E3BBB5" />
+          <picker class="theme-picker" mode="selector" range="{{themeOptions}}" range-key="label" value="{{themeIndex}}" bindchange="onThemeChange">
+            <view class="theme-picker-trigger">
+              <van-icon name="arrow-down" size="24rpx" color="{{themeMode === 'night' ? '#8F7562' : '#E3BBB5'}}" />
+            </view>
+          </picker>
         </view>
       </view>
 

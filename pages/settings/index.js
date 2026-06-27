@@ -1,5 +1,18 @@
 const storage = require('../../utils/storage')
 
+const THEME_OPTIONS = [
+  {
+    value: 'day',
+    label: '白天模式',
+    color: '#8B1E22'
+  },
+  {
+    value: 'night',
+    label: '黑夜模式',
+    color: '#C14A4D'
+  }
+]
+
 function getNavMetrics() {
   const systemInfo = wx.getSystemInfoSync()
   const statusBarHeight = systemInfo.statusBarHeight || 20
@@ -39,8 +52,11 @@ Page({
   data: {
     navHeight: 108,
     navTop: 44,
+    themeMode: 'day',
     themeColor: '#8B1E22',
-    themeLabel: '朱砂御红',
+    themeLabel: '白天模式',
+    themeIndex: 0,
+    themeOptions: THEME_OPTIONS,
     cacheSizeText: '0 KB',
     settings: {}
   },
@@ -56,8 +72,19 @@ Page({
 
   loadSettings() {
     const settings = storage.getSettings() || {}
+    const themeMode = settings.themeMode === 'night' ? 'night' : 'day'
+    const theme = THEME_OPTIONS.find(function (item) {
+      return item.value === themeMode
+    }) || THEME_OPTIONS[0]
+
     this.setData({
       settings,
+      themeMode: theme.value,
+      themeColor: theme.color,
+      themeLabel: theme.label,
+      themeIndex: THEME_OPTIONS.findIndex(function (item) {
+        return item.value === theme.value
+      }),
       cacheSizeText: formatCacheSize()
     })
   },
@@ -76,9 +103,23 @@ Page({
     })
   },
 
-  chooseThemeColor() {
+  onThemeChange(event) {
+    const index = Number(event.detail.value || 0)
+    const option = THEME_OPTIONS[index] || THEME_OPTIONS[0]
+
+    storage.saveSettings({
+      themeMode: option.value
+    })
+
+    this.setData({
+      themeMode: option.value,
+      themeColor: option.color,
+      themeLabel: option.label,
+      themeIndex: index
+    })
+
     wx.showToast({
-      title: '主题切换敬请期待',
+      title: option.label + '已启用',
       icon: 'none'
     })
   },

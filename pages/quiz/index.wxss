@@ -557,3 +557,99 @@
   background: rgba(255, 255, 255, 0.9);
   border: 2rpx solid rgba(125, 16, 23, 0.16);
 }
+
+.quiz-page.night-mode {
+  background:
+    radial-gradient(circle at 16% 18%, rgba(123, 52, 45, 0.24) 0, rgba(123, 52, 45, 0) 34%),
+    linear-gradient(180deg, #241816 0%, #17110f 100%);
+}
+
+.quiz-page.night-mode::before {
+  opacity: 0.1;
+  background-image:
+    linear-gradient(90deg, rgba(255, 236, 218, 0.04) 1rpx, transparent 1rpx),
+    linear-gradient(180deg, rgba(255, 236, 218, 0.03) 1rpx, transparent 1rpx);
+}
+
+.quiz-page.night-mode .quiz-nav,
+.quiz-page.night-mode .quiz-toolbar,
+.quiz-page.night-mode .sheet-panel,
+.quiz-page.night-mode .question-panel,
+.quiz-page.night-mode .feedback-card,
+.quiz-page.night-mode .empty-quiz {
+  background: #2b211d;
+}
+
+.quiz-page.night-mode .quiz-nav,
+.quiz-page.night-mode .question-panel,
+.quiz-page.night-mode .feedback-card,
+.quiz-page.night-mode .empty-quiz,
+.quiz-page.night-mode .sheet-close-btn,
+.quiz-page.night-mode .option-item,
+.quiz-page.night-mode .option-key,
+.quiz-page.night-mode .answer-textarea {
+  border-color: rgba(255, 236, 218, 0.1);
+}
+
+.quiz-page.night-mode .nav-title,
+.quiz-page.night-mode .progress-bank,
+.quiz-page.night-mode .question-title,
+.quiz-page.night-mode .option-text,
+.quiz-page.night-mode .empty-title,
+.quiz-page.night-mode .sheet-title {
+  color: #f6ebdd;
+}
+
+.quiz-page.night-mode .progress-count,
+.quiz-page.night-mode .feedback-answer,
+.quiz-page.night-mode .toolbar-item.next .toolbar-text,
+.quiz-page.night-mode .toolbar-text.next {
+  color: #d64d50;
+}
+
+.quiz-page.night-mode .progress-track {
+  background: rgba(255, 236, 218, 0.12);
+}
+
+.quiz-page.night-mode .progress-fill,
+.quiz-page.night-mode .submit-btn,
+.quiz-page.night-mode .sheet-submit-btn {
+  background: linear-gradient(180deg, #d45154 0%, #b93b40 100%);
+}
+
+.quiz-page.night-mode .quiz-type-pill {
+  color: #d8a63a;
+  background: rgba(216, 166, 58, 0.12);
+}
+
+.quiz-page.night-mode .material-card,
+.quiz-page.night-mode .option-item,
+.quiz-page.night-mode .answer-textarea,
+.quiz-page.night-mode .sheet-item,
+.quiz-page.night-mode .sheet-close-btn {
+  background: #352925;
+}
+
+.quiz-page.night-mode .material-content,
+.quiz-page.night-mode .empty-desc,
+.quiz-page.night-mode .feedback-analysis,
+.quiz-page.night-mode .sheet-desc,
+.quiz-page.night-mode .toolbar-text,
+.quiz-page.night-mode .sheet-item {
+  color: #c8b39d;
+}
+
+.quiz-page.night-mode .option-key {
+  color: #c8b39d;
+  background: #322925;
+}
+
+.quiz-page.night-mode .option-key.selected,
+.quiz-page.night-mode .sheet-item.current {
+  background: #d64d50;
+  border-color: #d64d50;
+}
+
+.quiz-page.night-mode .answer-textarea {
+  color: #f6ebdd;
+}

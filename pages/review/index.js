@@ -42,6 +42,7 @@ function getNavMetrics() {
 
 Page({
   data: {
+    themeMode: 'day',
     wrongItems: [],
     statusBarHeight: 20,
     navHeight: 108,
@@ -60,6 +61,10 @@ Page({
 
   onShow() {
     storage.initStorage()
+    const settings = storage.getSettings() || {}
+    this.setData({
+      themeMode: settings.themeMode === 'night' ? 'night' : 'day'
+    })
     if (storage.isLoggedIn()) {
       this.syncWrongQuestions().finally(function () {
         this.loadWrongQuestions()

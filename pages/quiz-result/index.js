@@ -42,6 +42,7 @@ function getNavMetrics() {
 
 Page({
   data: {
+    themeMode: 'day',
     summary: null,
     statusBarHeight: 20,
     navHeight: 108,
@@ -49,11 +50,15 @@ Page({
   },
 
   onLoad() {
-    this.setData(getNavMetrics())
+    const settings = storage.getSettings() || {}
+    this.setData(Object.assign({}, getNavMetrics(), {
+      themeMode: settings.themeMode === 'night' ? 'night' : 'day'
+    }))
   },
 
   onShow() {
     this.setData({
+      themeMode: (storage.getSettings() || {}).themeMode === 'night' ? 'night' : 'day',
       summary: storage.get('LATEST_QUIZ_SUMMARY', null)
     })
   },

@@ -1,4 +1,4 @@
-<view class="home-page">
+<view class="home-page {{themeMode === 'night' ? 'night-mode' : 'day-mode'}}">
   <view class="home-hero" style="padding-top: {{statusBarHeight}}px;">
     <view class="top-nav" style="height: {{navContentHeight}}px;">
       <view class="nav-side" style="width: {{navSideWidth}}px;">
@@ -99,8 +99,15 @@
 
     <view wx:elif="{{activeRecentTab === 'recent'}}" class="recent-list">
       <view class="recent-card" wx:for="{{recentList}}" wx:key="id" data-id="{{item.id}}" bindtap="startPractice">
-        <view class="recent-cover recent-cover-rich">
-          <view class="recent-cover-core"></view>
+        <view class="recent-cover {{themeMode === 'night' ? 'recent-cover-sheet' : 'recent-cover-text'}}">
+          <block wx:if="{{themeMode === 'night'}}">
+            <view class="recent-sheet-icon">
+              <view class="recent-sheet-line"></view>
+              <view class="recent-sheet-line short"></view>
+              <view class="recent-sheet-tab"></view>
+            </view>
+          </block>
+          <text wx:else>文</text>
         </view>
         <view class="recent-main">
           <view class="recent-name">{{item.name}}</view>
@@ -119,8 +126,15 @@
 
     <view wx:else class="recent-list">
       <view class="recent-card" wx:for="{{importList}}" wx:key="id" data-id="{{item.id}}" bindtap="startPractice">
-        <view class="recent-cover recent-cover-text">
-          <text>文</text>
+        <view class="recent-cover {{themeMode === 'night' ? 'recent-cover-sheet' : 'recent-cover-text'}}">
+          <block wx:if="{{themeMode === 'night'}}">
+            <view class="recent-sheet-icon">
+              <view class="recent-sheet-line"></view>
+              <view class="recent-sheet-line short"></view>
+              <view class="recent-sheet-tab"></view>
+            </view>
+          </block>
+          <text wx:else>文</text>
         </view>
         <view class="recent-main">
           <view class="recent-name">{{item.name}}</view>

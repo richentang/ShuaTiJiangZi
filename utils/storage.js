@@ -13,6 +13,7 @@ const STORAGE_KEYS = {
 
 const DEFAULT_SETTINGS = {
   dailyGoalMinutes: 20,
+  themeMode: 'day',
   createdAt: '',
   updatedAt: ''
 }

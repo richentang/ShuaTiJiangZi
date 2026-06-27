@@ -1,8 +1,17 @@
 .settings-page {
   min-height: 100vh;
+}
+
+.settings-page.day-mode {
   background:
     radial-gradient(circle at 15% 18%, rgba(255, 245, 213, 0.72) 0, rgba(255, 245, 213, 0) 34%),
     linear-gradient(180deg, #fff9ed 0%, #fff9ed 100%);
+}
+
+.settings-page.night-mode {
+  background:
+    radial-gradient(circle at 16% 18%, var(--theme-night-glow) 0, rgba(123, 52, 45, 0) 32%),
+    linear-gradient(180deg, var(--theme-night-bg-top) 0%, var(--theme-night-bg-bottom) 100%);
 }
 
 .settings-page::before {
@@ -16,6 +25,13 @@
     linear-gradient(90deg, rgba(139, 30, 34, 0.04) 1rpx, transparent 1rpx),
     linear-gradient(180deg, rgba(139, 30, 34, 0.03) 1rpx, transparent 1rpx);
   background-size: 42rpx 42rpx;
+}
+
+.settings-page.night-mode::before {
+  opacity: 0.08;
+  background-image:
+    linear-gradient(90deg, var(--theme-night-grid-1) 1rpx, transparent 1rpx),
+    linear-gradient(180deg, rgba(255, 236, 218, 0.02) 1rpx, transparent 1rpx);
 }
 
 .settings-nav,
@@ -35,6 +51,12 @@
   background: rgba(255, 249, 237, 0.96);
   box-shadow: 0 12rpx 28rpx rgba(125, 16, 23, 0.08);
   overflow: hidden;
+}
+
+.settings-page.night-mode .settings-nav {
+  border-color: var(--theme-night-border);
+  background: rgba(43, 33, 29, 0.94);
+  box-shadow: var(--theme-night-shadow);
 }
 
 .settings-nav-inner {
@@ -76,6 +98,10 @@
   pointer-events: none;
 }
 
+.settings-page.night-mode .nav-title {
+  color: var(--theme-night-text);
+}
+
 .settings-content {
   padding: 188rpx 24rpx calc(56rpx + env(safe-area-inset-bottom));
 }
@@ -90,6 +116,10 @@
   width: 126rpx;
   height: 2rpx;
   background: rgba(223, 191, 188, 0.82);
+}
+
+.settings-page.night-mode .title-line {
+  background: rgba(200, 179, 157, 0.48);
 }
 
 .settings-list {
@@ -110,6 +140,12 @@
   box-shadow: 0 10rpx 22rpx rgba(125, 16, 23, 0.05);
 }
 
+.settings-page.night-mode .settings-card {
+  border-color: var(--theme-night-border);
+  background: linear-gradient(180deg, rgba(43, 33, 29, 0.96) 0%, rgba(37, 28, 24, 0.94) 100%);
+  box-shadow: 0 10rpx 22rpx rgba(0, 0, 0, 0.18);
+}
+
 .settings-icon {
   display: flex;
   align-items: center;
@@ -119,6 +155,10 @@
   flex: 0 0 78rpx;
   border-radius: 24rpx;
   background: rgba(244, 232, 200, 0.94);
+}
+
+.settings-page.night-mode .settings-icon {
+  background: var(--theme-night-card-2);
 }
 
 .settings-main {
@@ -133,12 +173,20 @@
   font-weight: 900;
 }
 
+.settings-page.night-mode .settings-name {
+  color: var(--theme-night-text);
+}
+
 .settings-desc {
   margin-top: 8rpx;
   color: rgba(88, 65, 63, 0.6);
   font-size: 23rpx;
   line-height: 1.4;
   font-weight: 700;
+}
+
+.settings-page.night-mode .settings-desc {
+  color: var(--theme-night-text-2);
 }
 
 .settings-right {
@@ -148,6 +196,18 @@
   flex: 0 0 auto;
 }
 
+.theme-picker {
+  flex: 0 0 auto;
+}
+
+.theme-picker-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34rpx;
+  height: 34rpx;
+}
+
 .theme-preview {
   width: 42rpx;
   height: 42rpx;
@@ -155,11 +215,19 @@
   border: 2rpx solid rgba(139, 30, 34, 0.08);
 }
 
+.settings-page.night-mode .theme-preview {
+  border-color: var(--theme-night-border);
+}
+
 .settings-value {
   color: #7a5b00;
   font-size: 30rpx;
   line-height: 1;
   font-weight: 800;
+}
+
+.settings-page.night-mode .settings-value {
+  color: var(--theme-night-gold);
 }
 
 .logout-btn {
@@ -178,6 +246,12 @@
   font-weight: 900;
 }
 
+.settings-page.night-mode .logout-btn {
+  border-color: var(--theme-night-red);
+  color: var(--theme-night-text);
+  background: linear-gradient(180deg, rgba(212, 81, 84, 0.18) 0%, rgba(185, 59, 64, 0.12) 100%);
+}
+
 .logout-btn::after {
   border: 0;
 }
@@ -189,4 +263,8 @@
   text-align: center;
   font-weight: 800;
   letter-spacing: 2rpx;
+}
+
+.settings-page.night-mode .settings-footer {
+  color: rgba(200, 179, 157, 0.18);
 }

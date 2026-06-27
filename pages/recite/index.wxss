@@ -408,3 +408,81 @@
   background: #8b0712;
   box-shadow: 0 14rpx 22rpx rgba(139, 7, 18, 0.16);
 }
+
+.recite-page.night-mode {
+  background:
+    radial-gradient(circle at 15% 18%, rgba(123, 52, 45, 0.24) 0, rgba(123, 52, 45, 0) 32%),
+    linear-gradient(180deg, #241816 0%, #17110f 100%);
+}
+
+.recite-page.night-mode::before {
+  opacity: 0.1;
+  background-image:
+    linear-gradient(90deg, rgba(255, 236, 218, 0.04) 1rpx, transparent 1rpx),
+    linear-gradient(180deg, rgba(255, 236, 218, 0.03) 1rpx, transparent 1rpx);
+}
+
+.recite-page.night-mode .recite-nav,
+.recite-page.night-mode .question-card,
+.recite-page.night-mode .answer-card,
+.recite-page.night-mode .empty-recite,
+.recite-page.night-mode .nav-btn-ghost {
+  background: #2b211d;
+}
+
+.recite-page.night-mode .recite-nav,
+.recite-page.night-mode .question-card,
+.recite-page.night-mode .answer-card,
+.recite-page.night-mode .empty-recite,
+.recite-page.night-mode .option-row,
+.recite-page.night-mode .nav-btn-ghost {
+  border-color: rgba(255, 236, 218, 0.1);
+}
+
+.recite-page.night-mode .nav-title,
+.recite-page.night-mode .progress-bank,
+.recite-page.night-mode .question-title,
+.recite-page.night-mode .answer-head,
+.recite-page.night-mode .empty-title {
+  color: #f6ebdd;
+}
+
+.recite-page.night-mode .progress-count,
+.recite-page.night-mode .answer-text,
+.recite-page.night-mode .type-pill {
+  color: #d64d50;
+}
+
+.recite-page.night-mode .progress-track {
+  background: rgba(255, 236, 218, 0.12);
+}
+
+.recite-page.night-mode .progress-fill,
+.recite-page.night-mode .answer-toggle,
+.recite-page.night-mode .nav-btn-primary,
+.recite-page.night-mode .type-pill {
+  background: linear-gradient(180deg, #d45154 0%, #b93b40 100%);
+}
+
+.recite-page.night-mode .mode-label,
+.recite-page.night-mode .material-content,
+.recite-page.night-mode .empty-desc,
+.recite-page.night-mode .analysis-text,
+.recite-page.night-mode .option-text {
+  color: #c8b39d;
+}
+
+.recite-page.night-mode .material-box,
+.recite-page.night-mode .option-row,
+.recite-page.night-mode .option-key {
+  background: #352925;
+}
+
+.recite-page.night-mode .option-key {
+  color: #c8b39d;
+}
+
+.recite-page.night-mode .option-key.correct {
+  color: #fff9ed;
+  background: #d64d50;
+}

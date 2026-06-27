@@ -1,4 +1,4 @@
-<view class="custom-tabbar">
+<view class="custom-tabbar {{themeMode === 'night' ? 'night-mode' : 'day-mode'}}">
   <view class="custom-tabbar__inner">
     <view
       wx:for="{{list}}"
@@ -11,7 +11,7 @@
         <van-icon
           name="{{item.icon}}"
           size="38rpx"
-          color="{{active === index ? '#B72B2C' : '#8A7A67'}}"
+          color="{{themeMode === 'night' ? (active === index ? '#D64D50' : '#E9DBC8') : (active === index ? '#B72B2C' : '#8A7A67')}}"
         />
       </view>
       <text class="custom-tabbar__label">{{item.text}}</text>

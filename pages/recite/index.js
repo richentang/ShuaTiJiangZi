@@ -38,6 +38,7 @@ function getNavMetrics() {
 
 Page({
   data: {
+    themeMode: 'day',
     isLoading: true,
     bankId: '',
     bank: null,
@@ -55,7 +56,10 @@ Page({
 
   onLoad(options) {
     storage.initStorage()
-    this.setData(getNavMetrics())
+    const settings = storage.getSettings() || {}
+    this.setData(Object.assign({}, getNavMetrics(), {
+      themeMode: settings.themeMode === 'night' ? 'night' : 'day'
+    }))
     const reciteOptions = options || {}
 
     if (storage.isLoggedIn() && reciteOptions.bankId) {

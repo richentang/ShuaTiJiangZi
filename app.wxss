@@ -24,6 +24,26 @@ page {
   --tag-primary-color: #2563EB;
   --progress-color: #2563EB;
 
+  --theme-night-bg-top: #241816;
+  --theme-night-bg-mid: #1c1412;
+  --theme-night-bg-bottom: #17110f;
+  --theme-night-glow: rgba(123, 52, 45, 0.24);
+  --theme-night-grid-1: rgba(255, 236, 218, 0.04);
+  --theme-night-grid-2: rgba(255, 236, 218, 0.03);
+  --theme-night-card: #2b211d;
+  --theme-night-card-2: #352925;
+  --theme-night-card-soft: #312522;
+  --theme-night-border: rgba(255, 236, 218, 0.1);
+  --theme-night-text: #F6EBDD;
+  --theme-night-text-2: #C8B39D;
+  --theme-night-red: #D64D50;
+  --theme-night-red-strong: #D45154;
+  --theme-night-red-deep: #B93B40;
+  --theme-night-gold: #D8A63A;
+  --theme-night-gold-soft: rgba(216, 166, 58, 0.12);
+  --theme-night-red-soft: rgba(212, 81, 84, 0.16);
+  --theme-night-shadow: 0 12rpx 28rpx rgba(0, 0, 0, 0.24);
+
   min-height: 100vh;
   background: var(--app-bg);
   color: var(--app-text);

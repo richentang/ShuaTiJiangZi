@@ -258,3 +258,76 @@
   background: #8b0712;
   box-shadow: 0 14rpx 24rpx rgba(139, 7, 18, 0.16);
 }
+
+.quiz-result-page.night-mode {
+  background:
+    radial-gradient(circle at 15% 18%, rgba(123, 52, 45, 0.24) 0, rgba(123, 52, 45, 0) 34%),
+    linear-gradient(180deg, #241816 0%, #17110f 100%);
+}
+
+.quiz-result-page.night-mode::before {
+  opacity: 0.1;
+  background-image:
+    linear-gradient(90deg, rgba(255, 236, 218, 0.04) 1rpx, transparent 1rpx),
+    linear-gradient(180deg, rgba(255, 236, 218, 0.03) 1rpx, transparent 1rpx);
+}
+
+.quiz-result-page.night-mode .result-nav,
+.quiz-result-page.night-mode .result-stat-card,
+.quiz-result-page.night-mode .result-unanswered-card,
+.quiz-result-page.night-mode .result-tip,
+.quiz-result-page.night-mode .result-empty,
+.quiz-result-page.night-mode .result-action-btn.ghost {
+  background: #2b211d;
+}
+
+.quiz-result-page.night-mode .result-nav,
+.quiz-result-page.night-mode .result-stat-card,
+.quiz-result-page.night-mode .result-unanswered-card,
+.quiz-result-page.night-mode .result-empty,
+.quiz-result-page.night-mode .result-action-btn.ghost {
+  border-color: rgba(255, 236, 218, 0.1);
+}
+
+.quiz-result-page.night-mode .nav-title,
+.quiz-result-page.night-mode .result-bank,
+.quiz-result-page.night-mode .result-empty-title,
+.quiz-result-page.night-mode .result-stat-num {
+  color: #f6ebdd;
+}
+
+.quiz-result-page.night-mode .result-title,
+.quiz-result-page.night-mode .result-bank {
+  color: #d64d50;
+}
+
+.quiz-result-page.night-mode .result-subtitle,
+.quiz-result-page.night-mode .result-tip,
+.quiz-result-page.night-mode .result-stat-label,
+.quiz-result-page.night-mode .result-unanswered-label,
+.quiz-result-page.night-mode .result-action-btn.ghost {
+  color: #c8b39d;
+}
+
+.quiz-result-page.night-mode .result-tip {
+  border-left-color: #9e7a1f;
+}
+
+.quiz-result-page.night-mode .result-stat-num.success {
+  color: #58b87b;
+}
+
+.quiz-result-page.night-mode .result-stat-num.danger {
+  color: #d64d50;
+}
+
+.quiz-result-page.night-mode .result-stat-card.warm-card .result-stat-num,
+.quiz-result-page.night-mode .result-unanswered-num {
+  color: #d8a63a;
+}
+
+.quiz-result-page.night-mode .result-empty-btn,
+.quiz-result-page.night-mode .result-action-btn.primary {
+  color: #fff9ed;
+  background: linear-gradient(180deg, #d45154 0%, #b93b40 100%);
+}

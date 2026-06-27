@@ -1,4 +1,4 @@
-<view class="quiz-result-page">
+<view class="quiz-result-page {{themeMode === 'night' ? 'night-mode' : 'day-mode'}}">
   <view class="result-nav" style="height: {{navHeight}}px;">
     <view class="result-nav-inner" style="top: {{navTop}}px;">
       <view class="nav-back" bindtap="goBack">

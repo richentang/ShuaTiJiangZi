@@ -32,6 +32,7 @@ function calcAccuracy(records) {
 
 Page({
   data: {
+    themeMode: 'day',
     userInfo: null,
     isLoggedIn: false,
     stats: {
@@ -47,13 +48,19 @@ Page({
   },
 
   onShow() {
+    const themeMode = (storage.getSettings() || {}).themeMode === 'night' ? 'night' : 'day'
+
     if (this.getTabBar && this.getTabBar()) {
       this.getTabBar().setData({
-        active: 2
+        active: 2,
+        themeMode: themeMode
       })
     }
 
     storage.initStorage()
+    this.setData({
+      themeMode: themeMode
+    })
     if (storage.isLoggedIn()) {
       personalDataService.syncAll().finally(function () {
         this.loadProfile()
@@ -85,6 +92,7 @@ Page({
     const favoriteQuestions = storage.getFavoriteQuestions()
 
     this.setData({
+      themeMode: (storage.getSettings() || {}).themeMode === 'night' ? 'night' : 'day',
       userInfo: storage.getUserProfile(),
       isLoggedIn: storage.isLoggedIn(),
       stats: {

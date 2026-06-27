@@ -217,6 +217,23 @@
   color: #9e2a2b;
 }
 
+.accuracy-value {
+  display: flex;
+  align-items: flex-end;
+  gap: 4rpx;
+}
+
+.accuracy-number {
+  line-height: 0.92;
+}
+
+.accuracy-percent {
+  margin-bottom: 4rpx;
+  font-size: 24rpx;
+  line-height: 1;
+  font-weight: 900;
+}
+
 .trace-unit {
   margin-left: 6rpx;
   color: inherit;
@@ -264,4 +281,73 @@
   height: 2rpx;
   margin-left: 138rpx;
   background: rgba(139, 30, 34, 0.12);
+}
+
+.profile-page.night-mode {
+  background:
+    radial-gradient(circle at 15% 22%, var(--theme-night-glow) 0, rgba(123, 52, 45, 0) 34%),
+    linear-gradient(180deg, var(--theme-night-bg-top) 0, var(--theme-night-bg-mid) 236rpx, var(--theme-night-bg-bottom) 100%);
+}
+
+.profile-page.night-mode::before {
+  opacity: 0.1;
+  background-image:
+    linear-gradient(90deg, var(--theme-night-grid-1) 1rpx, transparent 1rpx),
+    linear-gradient(180deg, var(--theme-night-grid-2) 1rpx, transparent 1rpx);
+}
+
+.profile-page.night-mode .profile-user,
+.profile-page.night-mode .profile-menu,
+.profile-page.night-mode .trace-card,
+.profile-page.night-mode .profile-avatar,
+.profile-page.night-mode .profile-avatar-fallback {
+  border-color: var(--theme-night-border);
+}
+
+.profile-page.night-mode .profile-avatar,
+.profile-page.night-mode .profile-avatar-fallback,
+.profile-page.night-mode .profile-menu,
+.profile-page.night-mode .trace-card {
+  background: var(--theme-night-card);
+  box-shadow: 0 10rpx 22rpx rgba(0, 0, 0, 0.22);
+}
+
+.profile-page.night-mode .profile-name,
+.profile-page.night-mode .trace-value,
+.profile-page.night-mode .profile-menu-title {
+  color: var(--theme-night-text);
+}
+
+.profile-page.night-mode .profile-id,
+.profile-page.night-mode .trace-title,
+.profile-page.night-mode .trace-label {
+  color: var(--theme-night-text-2);
+}
+
+.profile-page.night-mode .preview-grid view,
+.profile-page.night-mode .profile-menu-icon,
+.profile-page.night-mode .preview-bottom,
+.profile-page.night-mode .badge-level {
+  background: var(--theme-night-card-2);
+}
+
+.profile-page.night-mode .preview-mini-line {
+  background: var(--theme-night-red);
+}
+
+.profile-page.night-mode .trace-value-red {
+  color: var(--theme-night-red);
+}
+
+.profile-page.night-mode .badge-gold {
+  background: var(--theme-night-gold);
+}
+
+.profile-page.night-mode .trace-line,
+.profile-page.night-mode .profile-menu-divider {
+  background: rgba(255, 236, 218, 0.12);
+}
+
+.profile-page.night-mode .trace-deco {
+  background: rgba(212, 81, 84, 0.08);
 }
