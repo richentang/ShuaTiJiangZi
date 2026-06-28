@@ -378,14 +378,35 @@ Page({
     statusBarHeight: 20,
     navHeight: 108,
     navTop: 44,
-    navSideWidth: 120
+    navSideWidth: 120,
+    doodleEnabled: false,
+    doodleTool: 'pen',
+    doodleColor: '#d64d50',
+    doodleWidth: 6,
+    doodleCanvasWidth: 375,
+    doodleCanvasHeight: 667,
+    doodleFabLeft: 0,
+    doodleFabTop: 0,
+    doodleColors: ['#d64d50', '#111827', '#f4b400', '#2e7d32', '#2563eb'],
+    doodleWidths: [4, 8, 14]
   },
 
   onLoad(options) {
     storage.initStorage()
     this.questionStateMap = {}
+    this.doodleStrokes = []
+    this.currentDoodleStroke = null
+    this.doodleFabDrag = null
     this.quizStartedAt = Date.now()
-    this.setData(Object.assign({}, getNavMetrics()))
+    const systemInfo = wx.getSystemInfoSync()
+    const windowWidth = systemInfo.windowWidth || 375
+    const windowHeight = systemInfo.windowHeight || 667
+    this.setData(Object.assign({}, getNavMetrics(), {
+      doodleCanvasWidth: windowWidth,
+      doodleCanvasHeight: windowHeight,
+      doodleFabLeft: Math.max(12, windowWidth - 32),
+      doodleFabTop: Math.max(120, Math.round(windowHeight * 0.48))
+    }))
     this.applyDisplaySettings()
     const quizOptions = options || {}
 
@@ -611,6 +632,8 @@ Page({
       return
     }
 
+    this.clearDoodleSilently()
+
     const state = this.getQuestionState(question)
 
     if (!state.startedAt) {
@@ -634,6 +657,239 @@ Page({
       startedAt: state.startedAt,
       questionSheetItems: this.buildQuestionSheetItems(index)
     })
+  },
+
+  getDoodleContext() {
+    if (!this.doodleContext) {
+      this.doodleContext = wx.createCanvasContext('doodleCanvas', this)
+    }
+
+    return this.doodleContext
+  },
+
+  getDoodlePoint(event) {
+    const touch = event && event.touches && event.touches[0]
+    return {
+      x: touch ? touch.x : 0,
+      y: touch ? touch.y : 0
+    }
+  },
+
+  drawDoodleSegment(fromPoint, toPoint, stroke) {
+    const context = this.getDoodleContext()
+    const width = Number(stroke.width) || 6
+
+    if (stroke.tool === 'eraser') {
+      context.clearRect(toPoint.x - width, toPoint.y - width, width * 2, width * 2)
+      context.draw(true)
+      return
+    }
+
+    context.setStrokeStyle(stroke.color || '#d64d50')
+    context.setLineWidth(width)
+    context.setLineCap('round')
+    context.setLineJoin('round')
+    context.beginPath()
+    context.moveTo(fromPoint.x, fromPoint.y)
+    context.lineTo(toPoint.x, toPoint.y)
+    context.stroke()
+    context.draw(true)
+  },
+
+  redrawDoodleCanvas() {
+    const context = this.getDoodleContext()
+    const canvasWidth = this.data.doodleCanvasWidth
+    const canvasHeight = this.data.doodleCanvasHeight
+
+    context.clearRect(0, 0, canvasWidth, canvasHeight)
+
+    ;(this.doodleStrokes || []).forEach(function (stroke) {
+      const points = stroke.points || []
+      const width = Number(stroke.width) || 6
+
+      if (!points.length) {
+        return
+      }
+
+      if (stroke.tool === 'eraser') {
+        points.forEach(function (point) {
+          context.clearRect(point.x - width, point.y - width, width * 2, width * 2)
+        })
+        return
+      }
+
+      context.setStrokeStyle(stroke.color || '#d64d50')
+      context.setLineWidth(width)
+      context.setLineCap('round')
+      context.setLineJoin('round')
+      context.beginPath()
+      context.moveTo(points[0].x, points[0].y)
+      points.slice(1).forEach(function (point) {
+        context.lineTo(point.x, point.y)
+      })
+      context.stroke()
+    })
+
+    context.draw(false)
+  },
+
+  clearDoodleSilently() {
+    this.doodleStrokes = []
+    this.currentDoodleStroke = null
+
+    if (this.doodleContext) {
+      this.doodleContext.clearRect(0, 0, this.data.doodleCanvasWidth, this.data.doodleCanvasHeight)
+      this.doodleContext.draw(false)
+    }
+  },
+
+  toggleDoodle() {
+    const nextEnabled = !this.data.doodleEnabled
+
+    this.setData({
+      doodleEnabled: nextEnabled,
+      doodleTool: nextEnabled ? this.data.doodleTool : 'pen'
+    }, function () {
+      if (nextEnabled) {
+        this.getDoodleContext()
+        this.redrawDoodleCanvas()
+      }
+    }.bind(this))
+  },
+
+  getDoodleFabPoint(event) {
+    const touch = event && event.touches && event.touches[0]
+    return {
+      x: touch ? touch.clientX || touch.x || 0 : 0,
+      y: touch ? touch.clientY || touch.y || 0 : 0
+    }
+  },
+
+  onDoodleFabTouchStart(event) {
+    const point = this.getDoodleFabPoint(event)
+    this.doodleFabDrag = {
+      startX: point.x,
+      startY: point.y,
+      baseLeft: this.data.doodleFabLeft,
+      baseTop: this.data.doodleFabTop,
+      moved: false
+    }
+  },
+
+  onDoodleFabTouchMove(event) {
+    if (!this.doodleFabDrag) {
+      return
+    }
+
+    const point = this.getDoodleFabPoint(event)
+    const deltaX = point.x - this.doodleFabDrag.startX
+    const deltaY = point.y - this.doodleFabDrag.startY
+    const fabSize = 20
+    const maxLeft = Math.max(8, this.data.doodleCanvasWidth - fabSize - 8)
+    const maxTop = Math.max(8, this.data.doodleCanvasHeight - fabSize - 8)
+    const nextLeft = Math.min(maxLeft, Math.max(8, this.doodleFabDrag.baseLeft + deltaX))
+    const nextTop = Math.min(maxTop, Math.max(8, this.doodleFabDrag.baseTop + deltaY))
+
+    if (Math.abs(deltaX) > 4 || Math.abs(deltaY) > 4) {
+      this.doodleFabDrag.moved = true
+    }
+
+    this.setData({
+      doodleFabLeft: nextLeft,
+      doodleFabTop: nextTop
+    })
+  },
+
+  onDoodleFabTouchEnd() {
+    const drag = this.doodleFabDrag
+    this.doodleFabDrag = null
+
+    if (!drag || !drag.moved) {
+      this.toggleDoodle()
+    }
+  },
+
+  closeDoodle() {
+    this.setData({
+      doodleEnabled: false,
+      doodleTool: 'pen'
+    })
+  },
+
+  setDoodleColor(event) {
+    this.setData({
+      doodleColor: event.currentTarget.dataset.color,
+      doodleTool: 'pen'
+    })
+  },
+
+  setDoodleWidth(event) {
+    this.setData({
+      doodleWidth: Number(event.currentTarget.dataset.width) || 6,
+      doodleTool: 'pen'
+    })
+  },
+
+  useDoodlePen() {
+    this.setData({
+      doodleTool: 'pen'
+    })
+  },
+
+  useDoodleEraser() {
+    this.setData({
+      doodleTool: 'eraser'
+    })
+  },
+
+  undoDoodle() {
+    if (!this.doodleStrokes || !this.doodleStrokes.length) {
+      return
+    }
+
+    this.doodleStrokes.pop()
+    this.redrawDoodleCanvas()
+  },
+
+  clearDoodle() {
+    this.clearDoodleSilently()
+  },
+
+  onDoodleTouchStart(event) {
+    if (!this.data.doodleEnabled) {
+      return
+    }
+
+    const point = this.getDoodlePoint(event)
+    this.currentDoodleStroke = {
+      tool: this.data.doodleTool,
+      color: this.data.doodleColor,
+      width: this.data.doodleTool === 'eraser' ? Math.max(18, this.data.doodleWidth * 2) : this.data.doodleWidth,
+      points: [point]
+    }
+    this.drawDoodleSegment(point, point, this.currentDoodleStroke)
+  },
+
+  onDoodleTouchMove(event) {
+    if (!this.data.doodleEnabled || !this.currentDoodleStroke) {
+      return
+    }
+
+    const point = this.getDoodlePoint(event)
+    const points = this.currentDoodleStroke.points
+    const previousPoint = points[points.length - 1] || point
+
+    points.push(point)
+    this.drawDoodleSegment(previousPoint, point, this.currentDoodleStroke)
+  },
+
+  onDoodleTouchEnd() {
+    if (!this.currentDoodleStroke) {
+      return
+    }
+
+    this.doodleStrokes.push(this.currentDoodleStroke)
+    this.currentDoodleStroke = null
   },
 
   applyCurrentState(patch) {

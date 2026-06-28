@@ -145,6 +145,73 @@
     </button>
   </view>
 
+  <view
+    wx:if="{{!isLoading && currentQuestion && !doodleEnabled}}"
+    class="doodle-fab"
+    style="left: {{doodleFabLeft}}px; top: {{doodleFabTop}}px;"
+    catchtouchstart="onDoodleFabTouchStart"
+    catchtouchmove="onDoodleFabTouchMove"
+    catchtouchend="onDoodleFabTouchEnd"
+    catchtouchcancel="onDoodleFabTouchEnd"
+  >
+    <van-icon name="edit" size="22rpx" color="#FFF8ED" />
+  </view>
+
+  <view wx:if="{{doodleEnabled}}" class="doodle-layer">
+    <canvas
+      class="doodle-canvas"
+      canvas-id="doodleCanvas"
+      style="width: {{doodleCanvasWidth}}px; height: {{doodleCanvasHeight}}px;"
+      catchtouchstart="onDoodleTouchStart"
+      catchtouchmove="onDoodleTouchMove"
+      catchtouchend="onDoodleTouchEnd"
+      catchtouchcancel="onDoodleTouchEnd"
+    ></canvas>
+  </view>
+
+  <view wx:if="{{doodleEnabled}}" class="doodle-panel">
+    <view class="doodle-actions">
+      <button class="doodle-action {{doodleTool === 'pen' ? 'active' : ''}}" bindtap="useDoodlePen">
+        <van-icon name="edit" size="30rpx" color="{{doodleTool === 'pen' ? '#FFF8ED' : '#6A5A4A'}}" />
+      </button>
+      <button class="doodle-action {{doodleTool === 'eraser' ? 'active' : ''}}" bindtap="useDoodleEraser">
+        <van-icon name="delete-o" size="30rpx" color="{{doodleTool === 'eraser' ? '#FFF8ED' : '#6A5A4A'}}" />
+      </button>
+      <button class="doodle-action" bindtap="undoDoodle">
+        <text class="doodle-action-text">↶</text>
+      </button>
+      <button class="doodle-action" bindtap="closeDoodle">
+        <van-icon name="close" size="30rpx" color="#6A5A4A" />
+      </button>
+      <button class="doodle-done secondary" bindtap="clearDoodle">清空</button>
+      <button class="doodle-done" bindtap="closeDoodle">完成</button>
+    </view>
+
+    <view class="doodle-settings">
+      <view class="doodle-colors">
+        <view
+          wx:for="{{doodleColors}}"
+          wx:key="*this"
+          class="doodle-color {{item === doodleColor && doodleTool === 'pen' ? 'active' : ''}}"
+          style="background: {{item}};"
+          data-color="{{item}}"
+          bindtap="setDoodleColor"
+        ></view>
+      </view>
+      <view class="doodle-widths">
+        <view
+          wx:for="{{doodleWidths}}"
+          wx:key="*this"
+          class="doodle-width {{item === doodleWidth && doodleTool === 'pen' ? 'active' : ''}}"
+          data-width="{{item}}"
+          bindtap="setDoodleWidth"
+        >
+          <view style="width: {{item * 4}}rpx; height: {{item * 4}}rpx;"></view>
+        </view>
+      </view>
+    </view>
+  </view>
+
   <van-popup
     show="{{showQuestionSheet && !isReviewMode}}"
     round
