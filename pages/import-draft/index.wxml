@@ -36,7 +36,9 @@
         <view class="question-head">
           <view class="question-badge-row">
             <text class="question-no">{{item.order < 10 ? ('0' + item.order) : item.order}}</text>
-            <view class="question-badge">[{{item.typeText === '单选题' || item.typeText === '多选题' ? '选' : (item.typeText === '填空题' ? '填' : (item.typeText === '判断题' ? '判' : '答'))}}]</view>
+            <view class="question-badge">
+              [{{item.typeText === '单选题' || item.typeText === '多选题' ? '选' : (item.typeText === '填空题' ? '填' : (item.typeText === '判断题' ? '判' : '答'))}}]
+            </view>
           </view>
         </view>
 
@@ -197,6 +199,7 @@
 
           <view class="editor-section editor-section-plain">
             <view class="field-title"><text class="field-dot"></text><text>解析</text></view>
+            <view wx:if="{{editorGeneratingAnalysis}}" class="analysis-helper">AI 正在生成解析...</view>
             <textarea
               class="editor-card editor-textarea analysis-input"
               value="{{editor.analysis}}"

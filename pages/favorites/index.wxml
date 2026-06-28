@@ -50,6 +50,7 @@
             <view class="answer-text">{{item.answer}}</view>
           </view>
         </view>
+        <view wx:if="{{item.analysisSource === 'ai'}}" class="analysis-ai-badge">AI生成</view>
         <view wx:if="{{item.analysis}}" class="analysis-text">解析：{{item.analysis}}</view>
         <view class="review-card-actions">
           <button class="remove-btn" data-id="{{item.id}}" bindtap="removeFavorite">

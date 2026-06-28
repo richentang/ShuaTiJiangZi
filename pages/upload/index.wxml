@@ -51,7 +51,7 @@
 
     <view class="target-card">
       <view class="target-label">新题库名称</view>
-      <view class="target-name">{{suggestedBankName || '导入后将自动...'}}</view>
+      <view class="target-name">{{suggestedBankName || '导入后将自动生成...'}}</view>
     </view>
 
     <view class="manual-card">

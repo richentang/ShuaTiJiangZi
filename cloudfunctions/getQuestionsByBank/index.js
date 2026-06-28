@@ -9,6 +9,56 @@ const _ = db.command
 const banksCollection = db.collection('question_banks')
 const questionsCollection = db.collection('questions')
 
+function mapQuestion(item) {
+  return {
+    id: item.questionId,
+    bankId: item.bankId,
+    type: item.type,
+    typeLabel: item.typeLabel || '',
+    title: item.stem,
+    options: item.options || [],
+    answer: item.answer,
+    answerText: item.answerText || '',
+    analysis: item.analysis || '',
+    analysisSource: item.analysisSource || '',
+    difficulty: item.difficulty || 'normal',
+    tags: item.tags || [],
+    sort: Number(item.sort) || 0,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    materialLabel: item.materialLabel || '',
+    materialTitle: item.materialTitle || '',
+    materialContent: item.materialContent || '',
+    blankCount: Number(item.blankCount) || 0,
+    answerOrdered: !!item.answerOrdered,
+    caseSensitive: !!item.caseSensitive
+  }
+}
+
+function mergeQuestionsByOwner(items, openid) {
+  const questionMap = {}
+
+  ;(items || []).forEach(function (item) {
+    const key = String(item.questionId)
+    const current = questionMap[key]
+
+    if (!current) {
+      questionMap[key] = item
+      return
+    }
+
+    if (String(item.ownerOpenId) === String(openid)) {
+      questionMap[key] = Object.assign({}, current, item)
+    }
+  })
+
+  return Object.keys(questionMap).map(function (key) {
+    return questionMap[key]
+  }).sort(function (left, right) {
+    return (Number(left.sort) || 0) - (Number(right.sort) || 0)
+  })
+}
+
 exports.main = async function (event) {
   const wxContext = cloud.getWXContext()
   const bankId = event && event.bankId ? String(event.bankId) : ''
@@ -52,32 +102,10 @@ exports.main = async function (event) {
       bankId: bankId
     }
   ])).orderBy('sort', 'asc').get()
+  const mergedQuestions = mergeQuestionsByOwner(questionsResult.data || [], wxContext.OPENID)
 
   return {
     banks: banks,
-    questions: (questionsResult.data || []).map(function (item) {
-      return {
-        id: item.questionId,
-        bankId: item.bankId,
-        type: item.type,
-        typeLabel: item.typeLabel || '',
-        title: item.stem,
-        options: item.options || [],
-        answer: item.answer,
-        answerText: item.answerText || '',
-        analysis: item.analysis || '',
-        difficulty: item.difficulty || 'normal',
-        tags: item.tags || [],
-        sort: Number(item.sort) || 0,
-        createdAt: item.createdAt,
-        updatedAt: item.updatedAt,
-        materialLabel: item.materialLabel || '',
-        materialTitle: item.materialTitle || '',
-        materialContent: item.materialContent || '',
-        blankCount: Number(item.blankCount) || 0,
-        answerOrdered: !!item.answerOrdered,
-        caseSensitive: !!item.caseSensitive
-      }
-    })
+    questions: mergedQuestions.map(mapQuestion)
   }
 }

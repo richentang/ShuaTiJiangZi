@@ -18,6 +18,39 @@ const DEFAULT_SETTINGS = {
   updatedAt: ''
 }
 
+const MOJIBAKE_MARKERS = /[�锟閿鍒璇鏆鏀瑙瀵绛鐧鎴缁闂浠绯娉诲]/;
+const MOJIBAKE_REPLACEMENTS = [
+  ['鍒锋彁', '刷题'],
+  ['棰樺簱', '题库'],
+  ['棰樼洰', '题目'],
+  ['閫夋嫨', '选择'],
+  ['鍗曢€夐', '单选题'],
+  ['澶氶€夐', '多选题'],
+  ['鍒ゆ柇棰', '判断题'],
+  ['濉┖棰', '填空题'],
+  ['绠€绛旈', '简答题'],
+  ['閿欓', '错题'],
+  ['鏀惰棌', '收藏'],
+  ['姝ｇ‘', '正确'],
+  ['閿欒', '错误'],
+  ['鏈綔绛', '未作答'],
+  ['鏆傛棤', '暂无'],
+  ['璇峰厛', '请先'],
+  ['浣犵殑绛旀', '你的答'],
+  ['鏍囧噯绛旀', '标准答'],
+  ['鍙傝€冪瓟妗', '参考答案'],
+  ['瑙ｆ瀽', '解析'],
+  ['鍏抽敭璇', '关键词'],
+  ['缁х画浣滅瓟', '继续作答'],
+  ['杩斿洖', '返回'],
+  ['缁撴灉', '结果'],
+  ['缁冧範', '练习'],
+  ['瀹屾垚', '完成'],
+  ['鐧诲綍', '登录'],
+  ['寰俊', '微信'],
+  ['璐﹀彿', '账号']
+]
+
 function now() {
   return Date.now()
 }
@@ -30,17 +63,54 @@ function clone(data) {
   return JSON.parse(JSON.stringify(data))
 }
 
+function shouldRepairText(value) {
+  return typeof value === 'string' && MOJIBAKE_MARKERS.test(value)
+}
+
+function repairMojibakeText(value) {
+  if (!shouldRepairText(value)) {
+    return value
+  }
+
+  let repaired = String(value)
+  MOJIBAKE_REPLACEMENTS.forEach(function (entry) {
+    repaired = repaired.split(entry[0]).join(entry[1])
+  })
+
+  return repaired
+}
+
+function repairMojibakeDeep(value) {
+  if (Array.isArray(value)) {
+    return value.map(repairMojibakeDeep)
+  }
+
+  if (value && typeof value === 'object') {
+    return Object.keys(value).reduce(function (result, key) {
+      result[key] = repairMojibakeDeep(value[key])
+      return result
+    }, {})
+  }
+
+  return repairMojibakeText(value)
+}
+
+function repairStoredData(value) {
+  return repairMojibakeDeep(value)
+}
+
 function get(key, fallback) {
   const value = wx.getStorageSync(key)
   if (value === '' || value === undefined || value === null) {
     return clone(fallback)
   }
-  return value
+  return repairMojibakeDeep(value)
 }
 
 function set(key, value) {
-  wx.setStorageSync(key, value)
-  return value
+  const repairedValue = repairMojibakeDeep(value)
+  wx.setStorageSync(key, repairedValue)
+  return repairedValue
 }
 
 function remove(key) {
@@ -184,6 +254,7 @@ function saveQuestionsForBank(bankId, questions) {
       bankId: bankId,
       difficulty: question.difficulty || 'normal',
       tags: question.tags || [],
+      analysisSource: question.analysis ? (question.analysisSource === 'ai' ? 'ai' : 'manual') : '',
       createdAt: question.createdAt || timestamp,
       sort: question.sort === undefined ? index : question.sort
     })
@@ -201,7 +272,8 @@ function upsertQuestion(question) {
     id: question.id || createId('question'),
     createdAt: question.createdAt || timestamp,
     difficulty: question.difficulty || 'normal',
-    tags: question.tags || []
+    tags: question.tags || [],
+    analysisSource: question.analysis ? (question.analysisSource === 'ai' ? 'ai' : 'manual') : ''
   })
   const index = questions.findIndex(function (item) {
     return String(item.id) === String(nextQuestion.id)
@@ -480,5 +552,6 @@ module.exports = {
   getLoginSession: getLoginSession,
   saveLoginSession: saveLoginSession,
   clearLoginState: clearLoginState,
-  isLoggedIn: isLoggedIn
+  isLoggedIn: isLoggedIn,
+  repairStoredData: repairStoredData
 }

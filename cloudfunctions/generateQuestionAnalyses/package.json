@@ -1,0 +1,9 @@
+{
+  "name": "generateQuestionAnalyses",
+  "version": "1.0.0",
+  "description": "Generate missing analyses for imported questions",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

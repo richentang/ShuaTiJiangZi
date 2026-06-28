@@ -4,7 +4,7 @@ const importService = require('../../services/importService')
 
 const SAMPLE_TEXT = [
   '选择题',
-  '1. JavaScript 中声明常量使用哪个关键字？',
+  '1. JavaScript 中声明常量使用哪一个关键字？',
   'A. var',
   'B. let',
   'C. const',
@@ -124,7 +124,7 @@ function readPackagedFile(template, encoding) {
 
 function decodeTextBuffer(buffer) {
   const utf8Text = decodeURIComponent(escape(String.fromCharCode.apply(null, new Uint8Array(buffer))))
-  if (utf8Text.indexOf('�') > -1 || /[锟斤拷]{2,}/.test(utf8Text)) {
+  if (utf8Text.indexOf('锟') > -1 || /[閿熸枻鎷穄]{2,}/.test(utf8Text)) {
     throw new Error('TXT template is not UTF-8')
   }
   return utf8Text
@@ -412,7 +412,7 @@ Page({
   downloadTxtTemplate() {
     wx.showModal({
       title: 'TXT 导入模板',
-      content: '与Word模板规则一致即可',
+      content: '和 Word 模板规则一致即可。',
       showCancel: false
     })
   },

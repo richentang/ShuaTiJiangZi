@@ -55,6 +55,7 @@ function getInitialAnswerState() {
     selectedOptions: [],
     submitted: false,
     result: null,
+    generatingAnalysis: false,
     startedAt: 0
   }
 }
@@ -137,7 +138,7 @@ function splitChoiceQuestionFromTitle(title) {
 }
 
 function normalizeQuestionForQuiz(rawQuestion) {
-  const decorated = questionUtil.decorateQuestion(rawQuestion)
+  const decorated = questionUtil.decorateQuestion(storage.repairStoredData(rawQuestion))
   let title = trim(decorated.title)
   let answer = decorated.answer
   let answerText = trim(decorated.answerText)
@@ -231,8 +232,11 @@ function formatDuration(seconds) {
 function buildReviewResult(question, userAnswer, isAnswered) {
   const judgedResult = questionUtil.judgeAnswer(question, userAnswer)
   const isCorrect = isAnswered && judgedResult.canJudge && judgedResult.isCorrect
+  const questionAnalysis = trim(question && question.analysis)
 
   return Object.assign({}, judgedResult, {
+    analysis: questionAnalysis,
+    analysisSource: questionAnalysis ? (question.analysisSource === 'ai' ? 'ai' : 'manual') : '',
     isCorrect: isCorrect,
     feedbackTitle: isAnswered ? (isCorrect ? '正确' : '错误') : '未作答'
   })
@@ -326,6 +330,7 @@ Page({
     selectedOptions: [],
     submitted: false,
     result: null,
+    generatingAnalysis: false,
     favorite: false,
     startedAt: 0,
     correctCount: 0,
@@ -396,7 +401,7 @@ Page({
       })
       bank = {
         id: latestSummary && latestSummary.bankId ? latestSummary.bankId : 'review',
-        name: latestSummary && latestSummary.bankName ? latestSummary.bankName : '错题复习'
+          name: latestSummary && latestSummary.bankName ? latestSummary.bankName : '错题复习'
       }
     } else if (mode === 'wrong') {
       const ids = getQuestionIdsFromWrongBook()
@@ -572,6 +577,7 @@ Page({
       selectedOptions: state.selectedOptions.slice(),
       submitted: !!state.submitted,
       result: state.result || null,
+      generatingAnalysis: !!state.generatingAnalysis,
       favorite: storage.isFavorite(question.id),
       startedAt: state.startedAt,
       questionSheetItems: this.buildQuestionSheetItems(index)
@@ -593,6 +599,7 @@ Page({
       selectedOptions: nextState.selectedOptions.slice(),
       submitted: !!nextState.submitted,
       result: nextState.result || null,
+      generatingAnalysis: !!nextState.generatingAnalysis,
       currentQuestion: withOptionState(question, nextState),
       questionSheetItems: this.buildQuestionSheetItems(this.data.currentIndex)
     })
@@ -846,10 +853,15 @@ Page({
     }
 
     const answerPayload = getAnswerPayload(question, state)
-    const result = questionUtil.judgeAnswer(question, answerPayload)
+    const storedUserAnswer = questionUtil.formatUserAnswerForStorage(answerPayload)
+    const questionAnalysis = trim(question.analysis)
+    const result = Object.assign({}, questionUtil.judgeAnswer(question, answerPayload), {
+      analysis: questionAnalysis,
+      analysisSource: questionAnalysis ? (question.analysisSource === 'ai' ? 'ai' : 'manual') : '',
+      userAnswerText: storedUserAnswer || '未作答'
+    })
     const duration = Math.max(1, Math.round((Date.now() - (state.startedAt || Date.now())) / 1000))
     const isCorrect = result.canJudge ? result.isCorrect : false
-    const storedUserAnswer = questionUtil.formatUserAnswerForStorage(answerPayload)
 
     storage.addStudyRecord({
       questionId: question.id,
@@ -879,8 +891,93 @@ Page({
 
     this.applyCurrentState({
       submitted: true,
+      generatingAnalysis: false,
       result: result
     })
+  },
+
+  generateAiAnalysis() {
+    if (this.data.isReviewMode || this.data.generatingAnalysis) {
+      return
+    }
+
+    const question = this.data.currentQuestion
+    const result = this.data.result
+
+    if (!question || !this.data.submitted || !result || String(result.analysis || '').trim()) {
+      return
+    }
+
+    this.applyCurrentState({
+      generatingAnalysis: true
+    })
+
+    bankCloudService.generateQuestionAnalyses({
+      bankName: this.data.bank ? this.data.bank.name : '',
+      questions: [question]
+    }).then(function (res) {
+      const generatedQuestion = res && Array.isArray(res.questions) ? res.questions[0] : null
+      const generatedAnalysis = String(generatedQuestion && generatedQuestion.analysis || '').trim()
+
+      if (!generatedAnalysis) {
+        wx.showToast({
+          title: '暂未生成解析',
+          icon: 'none'
+        })
+        this.applyCurrentState({
+          generatingAnalysis: false
+        })
+        return
+      }
+
+      const nextQuestion = Object.assign({}, question, {
+        analysis: generatedAnalysis,
+        analysisSource: 'ai'
+      })
+      const nextResult = Object.assign({}, result, {
+        analysis: generatedAnalysis,
+        analysisSource: 'ai'
+      })
+      const nextQuestions = this.data.questions.slice()
+      nextQuestions[this.data.currentIndex] = nextQuestion
+
+      ensureQuestionStored(nextQuestion)
+      if (nextQuestion.bankId && nextQuestion.id) {
+        bankCloudService.updateQuestionAnalyses({
+          bankId: nextQuestion.bankId,
+          questions: [{
+            id: nextQuestion.id,
+            analysis: generatedAnalysis,
+            analysisSource: 'ai'
+          }]
+        }).catch(function (syncError) {
+          console.warn('updateQuestionAnalyses failed', syncError)
+        })
+      }
+
+      this.saveQuestionState(question, {
+        result: nextResult,
+        generatingAnalysis: false
+      })
+      this.questionStateMap[nextQuestion.id] = this.questionStateMap[question.id]
+
+      this.setData({
+        questions: nextQuestions,
+        currentQuestion: withOptionState(nextQuestion, this.getQuestionState(nextQuestion)),
+        result: nextResult,
+        generatingAnalysis: false,
+        questionSheetItems: this.buildQuestionSheetItems(this.data.currentIndex)
+      })
+    }.bind(this)).catch(function (error) {
+      console.warn('generateAiAnalysis failed', error)
+      wx.showToast({
+        title: '生成失败，请稍后重试',
+        icon: 'none'
+      })
+      this.applyCurrentState({
+        generatingAnalysis: false
+      })
+    }.bind(this))
   },
 
   finishQuiz() {
@@ -900,3 +997,4 @@ Page({
     })
   }
 })
+

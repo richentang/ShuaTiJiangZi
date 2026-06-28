@@ -13,7 +13,7 @@
     "minified": true,
     "enhance": true,
     "showShadowRootInWxmlPanel": true,
-    "packNpmManually": true,
+    "packNpmManually": false,
     "packNpmRelationList": [
       {
         "packageJsonPath": "./package.json",
@@ -28,7 +28,6 @@
     "compileWorklet": false,
     "uglifyFileName": false,
     "uploadWithSourceMap": true,
-    "packNpmManually": false,
     "minifyWXSS": true,
     "minifyWXML": true,
     "localPlugins": false,
@@ -44,5 +43,6 @@
     "tabSize": 2
   },
   "appid": "wxdbb0d0e999bbb06a",
-  "simulatorPluginLibVersion": {}
+  "simulatorPluginLibVersion": {},
+  "cloudfunctionTemplateRoot": "cloudfunctionTemplate/"
 }

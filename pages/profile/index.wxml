@@ -17,7 +17,7 @@
     </view>
 
     <view class="profile-identity">
-      <view class="profile-name">{{isLoggedIn ? userInfo.nickName : '用户名'}}</view>
+      <view class="profile-name">{{isLoggedIn ? userInfo.nickName : '用户昵称'}}</view>
       <view class="profile-id">ID: {{isLoggedIn ? 'PY-' + stats.recordCount + stats.bankCount + stats.favoriteCount : 'PY-849201'}}</view>
       <view class="profile-badges">
         <view class="profile-badge badge-gold">
@@ -27,7 +27,6 @@
         <view class="profile-badge badge-level">LV.{{stats.recordCount > 0 ? 5 : 1}}</view>
       </view>
     </view>
-
   </view>
 
   <view class="trace-section">

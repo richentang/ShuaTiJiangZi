@@ -16,6 +16,30 @@ const TYPE_TEXT = {
   essay: '问答题'
 }
 
+const MOJIBAKE_MARKERS = /[�锟閿鍒璇鏆鏀瑙瀵绛鐧鎴缁闂浠绯娉诲]/;
+const MOJIBAKE_REPLACEMENTS = [
+  ['鍒锋彁', '刷题'],
+  ['棰樺簱', '题库'],
+  ['棰樼洰', '题目'],
+  ['鍗曢€夐', '单选题'],
+  ['澶氶€夐', '多选题'],
+  ['鍒ゆ柇棰', '判断题'],
+  ['濉┖棰', '填空题'],
+  ['绠€绛旈', '简答题'],
+  ['閿欓', '错题'],
+  ['鏀惰棌', '收藏'],
+  ['姝ｇ‘', '正确'],
+  ['閿欒', '错误'],
+  ['鏈綔绛', '未作答'],
+  ['鏆傛棤', '暂无'],
+  ['璇峰厛', '请先'],
+  ['鍙傝€冪瓟妗', '参考答案'],
+  ['瑙ｆ瀽', '解析'],
+  ['鍏抽敭璇', '关键词'],
+  ['缁冧範', '练习'],
+  ['瀹屾垚', '完成']
+]
+
 const SECTION_RULES = [
   { kind: 'choice', label: '选择题', pattern: /^(选择题|单选题|多选题)$/ },
   { kind: 'judge', label: '判断题', pattern: /^(判断题)$/ },
@@ -32,6 +56,21 @@ const BANK_DESC_KEYS = ['描述', '简介', 'description']
 
 function trim(value) {
   return String(value === undefined || value === null ? '' : value).trim()
+}
+
+function repairMojibakeText(value) {
+  const text = String(value === undefined || value === null ? '' : value)
+
+  if (!MOJIBAKE_MARKERS.test(text)) {
+    return text
+  }
+
+  let repaired = text
+  MOJIBAKE_REPLACEMENTS.forEach(function (entry) {
+    repaired = repaired.split(entry[0]).join(entry[1])
+  })
+
+  return repaired
 }
 
 function normalizeLineBreaks(text) {
@@ -302,6 +341,10 @@ function normalizeQuestion(rawQuestion, bankId, index) {
   const type = rawQuestion.type || inferQuestionType(rawQuestion)
   const answer = normalizeAnswer(rawQuestion.answer, type, rawQuestion)
   const blankCount = Number(rawQuestion.blankCount || (type === QUESTION_TYPES.FILL && Array.isArray(answer) ? answer.length : 0))
+  const analysis = trim(rawQuestion.analysis)
+  const analysisSource = analysis
+    ? (rawQuestion.analysisSource === 'ai' ? 'ai' : 'manual')
+    : ''
 
   return {
     id: rawQuestion.id || createQuestionId(),
@@ -316,7 +359,8 @@ function normalizeQuestion(rawQuestion, bankId, index) {
     answerText: buildAnswerText(answer, type, Object.assign({}, rawQuestion, {
       blankCount: blankCount
     })),
-    analysis: trim(rawQuestion.analysis),
+    analysis: analysis,
+    analysisSource: analysisSource,
     difficulty: rawQuestion.difficulty || 'normal',
     tags: Array.isArray(rawQuestion.tags) ? rawQuestion.tags : [],
     materialLabel: trim(rawQuestion.materialLabel),
@@ -1540,7 +1584,7 @@ function decorateQuestion(question) {
   let optionList = (question.options || []).map(function (option, index) {
     return {
       key: getOptionKey(option, index),
-      text: trim(option).replace(/^[A-H][.．、)）]\s*/, '')
+      text: repairMojibakeText(trim(option)).replace(/^[A-H][.．、)）]\s*/, '')
     }
   })
 
@@ -1552,8 +1596,18 @@ function decorateQuestion(question) {
   }
 
   return Object.assign({}, question, {
+    title: repairMojibakeText(question.title || question.question || ''),
+    question: repairMojibakeText(question.question || question.title || ''),
+    answer: Array.isArray(question.answer)
+      ? question.answer.map(repairMojibakeText)
+      : repairMojibakeText(question.answer),
+    answerText: repairMojibakeText(formatAnswerForDisplay(question)),
+    analysis: repairMojibakeText(question.analysis || ''),
+    materialLabel: repairMojibakeText(question.materialLabel || ''),
+    materialTitle: repairMojibakeText(question.materialTitle || ''),
+    materialContent: repairMojibakeText(question.materialContent || ''),
+    keywords: Array.isArray(question.keywords) ? question.keywords.map(repairMojibakeText) : question.keywords,
     typeText: getTypeText(question.type, question.typeLabel),
-    answerText: formatAnswerForDisplay(question),
     optionList: optionList
   })
 }

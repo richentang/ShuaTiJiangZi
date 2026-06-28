@@ -73,8 +73,10 @@ Page({
   },
 
   initRecite(options) {
-    const bank = storage.getBankById(options.bankId)
-    const questions = storage.getQuestionsByBankId(options.bankId).map(questionUtil.decorateQuestion)
+    const bank = storage.repairStoredData(storage.getBankById(options.bankId))
+    const questions = storage.getQuestionsByBankId(options.bankId)
+      .map(storage.repairStoredData)
+      .map(questionUtil.decorateQuestion)
 
     this.setData({
       isLoading: false,

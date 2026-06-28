@@ -60,7 +60,7 @@ function splitFillAnswers(answer) {
   }
 
   return String(answer || '')
-    .split(/[\n,，/;；]+/)
+    .split(/[\n,;，；]+/)
     .map(function (item) {
       return item.trim()
     })
@@ -132,6 +132,7 @@ function createChoiceEditor(question) {
     answerOrdered: !!question.answerOrdered,
     caseSensitive: !!question.caseSensitive,
     analysis: question.analysis || '',
+    analysisSource: question.analysisSource || '',
     materialLabel: question.materialLabel || '',
     materialTitle: question.materialTitle || '',
     materialContent: question.materialContent || ''
@@ -160,6 +161,7 @@ function createFillEditor(question) {
     answerOrdered: !!question.answerOrdered,
     caseSensitive: !!question.caseSensitive,
     analysis: question.analysis || '',
+    analysisSource: question.analysisSource || '',
     materialLabel: question.materialLabel || '',
     materialTitle: question.materialTitle || '',
     materialContent: question.materialContent || ''
@@ -181,6 +183,7 @@ function createEssayEditor(question) {
     answerOrdered: false,
     caseSensitive: false,
     analysis: question.analysis || '',
+    analysisSource: question.analysisSource || '',
     materialLabel: question.materialLabel || '',
     materialTitle: question.materialTitle || '',
     materialContent: question.materialContent || ''
@@ -211,6 +214,9 @@ function buildQuestionFromEditor(editor) {
     typeLabel: typeOption.typeLabel,
     title: String(editor.title || '').trim(),
     analysis: String(editor.analysis || '').trim(),
+    analysisSource: String(editor.analysis || '').trim()
+      ? (editor.analysisSource === 'ai' ? 'ai' : 'manual')
+      : '',
     materialLabel: String(editor.materialLabel || '').trim(),
     materialTitle: String(editor.materialTitle || '').trim(),
     materialContent: String(editor.materialContent || '').trim(),
@@ -272,10 +278,32 @@ function createEmptyQuestion(type) {
     answer: targetType === questionUtil.QUESTION_TYPES.FILL ? ['答案'] : (targetType === questionUtil.QUESTION_TYPES.ESSAY ? '参考答案' : 'A'),
     answerText: targetType === questionUtil.QUESTION_TYPES.FILL ? '答案' : (targetType === questionUtil.QUESTION_TYPES.ESSAY ? '参考答案' : 'A'),
     analysis: '',
+    analysisSource: '',
     materialLabel: '',
     materialTitle: '',
     materialContent: ''
   }, '', 0), 0)
+}
+
+function hasQuestionContentForAi(question) {
+  if (!question) {
+    return false
+  }
+
+  const title = String(question.title || '').trim()
+  const answerText = String(question.answerText || '').trim()
+  const optionCount = Array.isArray(question.options)
+    ? question.options.filter(function (item) {
+      return String(item || '').replace(/^[A-H]\.\s*/, '').trim()
+    }).length
+    : 0
+  const answerItemCount = Array.isArray(question.answerItems)
+    ? question.answerItems.filter(function (item) {
+      return String((item && item.text) || '').trim()
+    }).length
+    : 0
+
+  return !!(title && (answerText || optionCount || answerItemCount))
 }
 
 Page({
@@ -295,7 +323,8 @@ Page({
     showEditor: false,
     editor: null,
     typeOptions: TYPE_OPTIONS,
-    importing: false
+    importing: false,
+    editorGeneratingAnalysis: false
   },
 
   onLoad() {
@@ -400,13 +429,62 @@ Page({
     this.setData({
       showEditor: true,
       editor: createEditorFromQuestion(question)
+    }, function () {
+      this.tryGenerateEditorAnalysis()
+    }.bind(this))
+  },
+
+  tryGenerateEditorAnalysis() {
+    const editor = this.data.editor
+
+    if (
+      !editor ||
+      this.data.editorGeneratingAnalysis ||
+      String(editor.analysis || '').trim() ||
+      !hasQuestionContentForAi(editor)
+    ) {
+      return
+    }
+
+    const draftQuestion = buildQuestionFromEditor(editor)
+
+    this.setData({
+      editorGeneratingAnalysis: true
     })
+
+    bankCloudService.generateQuestionAnalyses({
+      bankName: this.data.bankName || '导入题库',
+      questions: [draftQuestion]
+    }).then(function (res) {
+      const generatedQuestion = res && Array.isArray(res.questions) ? res.questions[0] : null
+      const generatedAnalysis = generatedQuestion ? String(generatedQuestion.analysis || '').trim() : ''
+
+      if (!generatedAnalysis) {
+        return
+      }
+
+      if (!this.data.editor || String(this.data.editor.analysis || '').trim()) {
+        return
+      }
+
+      this.setData({
+        'editor.analysis': generatedAnalysis,
+        'editor.analysisSource': 'ai'
+      })
+    }.bind(this)).catch(function (error) {
+      console.warn('tryGenerateEditorAnalysis failed', error)
+    }).finally(function () {
+      this.setData({
+        editorGeneratingAnalysis: false
+      })
+    }.bind(this))
   },
 
   closeEditor() {
     this.setData({
       showEditor: false,
-      editor: null
+      editor: null,
+      editorGeneratingAnalysis: false
     })
   },
 
@@ -451,7 +529,9 @@ Page({
     this.setData({
       showEditor: true,
       editor: createEditorFromQuestion(question)
-    })
+    }, function () {
+      this.tryGenerateEditorAnalysis()
+    }.bind(this))
   },
 
   onEditorTypeChange(event) {
@@ -492,18 +572,23 @@ Page({
 
     this.setData({
       editor: converted
-    })
+    }, function () {
+      this.tryGenerateEditorAnalysis()
+    }.bind(this))
   },
 
   onEditorTitleInput(event) {
     this.setData({
       'editor.title': event.detail.value
-    })
+    }, function () {
+      this.tryGenerateEditorAnalysis()
+    }.bind(this))
   },
 
   onEditorAnalysisInput(event) {
     this.setData({
-      'editor.analysis': event.detail.value
+      'editor.analysis': event.detail.value,
+      'editor.analysisSource': event.detail.value ? 'manual' : ''
     })
   },
 
@@ -522,7 +607,9 @@ Page({
   onEditorMaterialContentInput(event) {
     this.setData({
       'editor.materialContent': event.detail.value
-    })
+    }, function () {
+      this.tryGenerateEditorAnalysis()
+    }.bind(this))
   },
 
   onOptionInput(event) {
@@ -534,7 +621,9 @@ Page({
 
     this.setData({
       'editor.options': options
-    })
+    }, function () {
+      this.tryGenerateEditorAnalysis()
+    }.bind(this))
   },
 
   toggleOptionAnswer(event) {
@@ -555,7 +644,9 @@ Page({
 
     this.setData({
       'editor.options': options
-    })
+    }, function () {
+      this.tryGenerateEditorAnalysis()
+    }.bind(this))
   },
 
   addChoiceOption() {
@@ -571,7 +662,9 @@ Page({
 
     this.setData({
       'editor.options': options
-    })
+    }, function () {
+      this.tryGenerateEditorAnalysis()
+    }.bind(this))
   },
 
   removeChoiceOption(event) {
@@ -595,7 +688,9 @@ Page({
 
     this.setData({
       'editor.options': normalized
-    })
+    }, function () {
+      this.tryGenerateEditorAnalysis()
+    }.bind(this))
   },
 
   onFillAnswerInput(event) {
@@ -607,7 +702,9 @@ Page({
 
     this.setData({
       'editor.answerItems': answerItems
-    })
+    }, function () {
+      this.tryGenerateEditorAnalysis()
+    }.bind(this))
   },
 
   addFillAnswer() {
@@ -619,7 +716,9 @@ Page({
 
     this.setData({
       'editor.answerItems': answerItems
-    })
+    }, function () {
+      this.tryGenerateEditorAnalysis()
+    }.bind(this))
   },
 
   removeFillAnswer(event) {
@@ -637,7 +736,9 @@ Page({
     answerItems.splice(index, 1)
     this.setData({
       'editor.answerItems': answerItems
-    })
+    }, function () {
+      this.tryGenerateEditorAnalysis()
+    }.bind(this))
   },
 
   toggleAnswerOrdered() {
@@ -655,7 +756,9 @@ Page({
   onEssayAnswerInput(event) {
     this.setData({
       'editor.answerText': event.detail.value
-    })
+    }, function () {
+      this.tryGenerateEditorAnalysis()
+    }.bind(this))
   },
 
   saveQuestion() {
@@ -710,7 +813,7 @@ Page({
         existingQuestions.length + index
       )
     })
-    const questionsToSave = existingQuestions.concat(normalizedQuestions)
+    let latestQuestionsToSave = existingQuestions.concat(normalizedQuestions)
 
     const finishSuccess = function () {
       storage.saveSettings({
@@ -719,8 +822,8 @@ Page({
       storage.clearImportDraft()
 
       wx.showModal({
-        title: '上传完成',
-        content: '已成功导入 ' + questionsToSave.length + ' 题。',
+        title: '导入完成',
+        content: '成功导入 ' + latestQuestionsToSave.length + ' 题',
         showCancel: false,
         success: function () {
           wx.switchTab({
@@ -736,50 +839,60 @@ Page({
       })
     }
 
-    if (storage.isLoggedIn()) {
-      bankCloudService.importQuestions({
-        bankId: targetBankId,
-        bank: {
-          id: targetBankId,
-          name: bankName,
-          description: this.data.bankDescription,
-          createdAt: Date.now(),
-          sourceType: 'user'
-        },
-        questions: questionsToSave
-      }).then(function () {
-        finishSuccess()
-      }).catch(function (error) {
-        console.error('导入题库失败', error)
-        finishFail()
-        wx.showToast({
-          title: '导入失败，请重试',
-          icon: 'none'
-        })
-      })
-      return
-    }
-
-    let bankId = targetBankId
-    if (!bankId) {
-      const bank = storage.upsertBank({
-        name: bankName,
-        description: this.data.bankDescription,
-        questionCount: 0
-      })
-      bankId = bank.id
-    } else if (storage.getBankById(bankId)) {
-      storage.upsertBank(Object.assign({}, storage.getBankById(bankId), {
-        description: this.data.bankDescription || storage.getBankById(bankId).description || ''
+    const prepareQuestions = function () {
+      return Promise.resolve(normalizedQuestions.map(function (question, index) {
+        return questionUtil.normalizeQuestion(question, targetBankId, existingQuestions.length + index)
       }))
     }
 
-    storage.saveQuestionsForBank(bankId, questionsToSave.map(function (question, index) {
-      return Object.assign({}, question, {
-        bankId: bankId,
-        sort: index
+    prepareQuestions().then(function (preparedQuestions) {
+      latestQuestionsToSave = existingQuestions.concat(preparedQuestions)
+
+      if (storage.isLoggedIn()) {
+        return bankCloudService.importQuestions({
+          bankId: targetBankId,
+          bank: {
+            id: targetBankId,
+            name: bankName,
+            description: this.data.bankDescription,
+            createdAt: Date.now(),
+            sourceType: 'user'
+          },
+          questions: latestQuestionsToSave
+        }).then(function () {
+          finishSuccess()
+        }.bind(this))
+      }
+
+      let bankId = targetBankId
+      if (!bankId) {
+        const bank = storage.upsertBank({
+          name: bankName,
+          description: this.data.bankDescription,
+          questionCount: 0
+        })
+        bankId = bank.id
+      } else if (storage.getBankById(bankId)) {
+        storage.upsertBank(Object.assign({}, storage.getBankById(bankId), {
+          description: this.data.bankDescription || storage.getBankById(bankId).description || ''
+        }))
+      }
+
+      storage.saveQuestionsForBank(bankId, latestQuestionsToSave.map(function (question, index) {
+        return Object.assign({}, question, {
+          bankId: bankId,
+          sort: index
+        })
+      }))
+      finishSuccess()
+      return null
+    }.bind(this)).catch(function (error) {
+      console.error('导入题库失败', error)
+      finishFail()
+      wx.showToast({
+        title: '导入失败，请重试',
+        icon: 'none'
       })
-    }))
-    finishSuccess()
+    })
   }
 })

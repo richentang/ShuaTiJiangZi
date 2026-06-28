@@ -22,7 +22,7 @@
       <view class="hero-import-content">
         <view class="hero-import-title">导入题库</view>
         <view class="hero-import-slogan">传承不息</view>
-        <view class="hero-import-desc">支持多种格式，快速建立您的专属非遗知识库。</view>
+        <view class="hero-import-desc">支持多种格式，快速建立你的专属知识题库。</view>
         <view class="hero-import-btn">
           <van-icon name="description" size="28rpx" color="#FFF7E8" />
           <text class="hero-import-btn-text">立即导入</text>
@@ -107,14 +107,14 @@
               <view class="recent-sheet-tab"></view>
             </view>
           </block>
-          <text wx:else>文</text>
+          <text wx:else>新</text>
         </view>
         <view class="recent-main">
           <view class="recent-name">{{item.name}}</view>
           <view class="recent-meta">
             <van-icon name="description" size="22rpx" color="#B5905C" />
             <text>共 {{item.count}} 题</text>
-            <text class="recent-dot">•</text>
+            <text class="recent-dot">·</text>
             <text>继续练习</text>
           </view>
         </view>
@@ -134,7 +134,7 @@
               <view class="recent-sheet-tab"></view>
             </view>
           </block>
-          <text wx:else>文</text>
+          <text wx:else>新</text>
         </view>
         <view class="recent-main">
           <view class="recent-name">{{item.name}}</view>

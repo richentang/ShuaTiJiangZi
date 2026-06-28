@@ -23,8 +23,8 @@
 
     <view wx:elif="{{!currentQuestion}}" class="empty-recite">
       <view class="empty-title">暂无可背题目</view>
-      <view class="empty-desc">请先在上传页添加题目到题库。</view>
-      <button class="empty-btn" bindtap="goUpload">去上传</button>
+      <view class="empty-desc">请先在导入页添加题目到题库。</view>
+      <button class="empty-btn" bindtap="goUpload">去导入</button>
     </view>
 
     <block wx:else>
@@ -80,6 +80,7 @@
             <van-icon name="description" size="24rpx" color="#C49722" />
             <text>解析</text>
           </view>
+          <view wx:if="{{currentQuestion.analysisSource === 'ai'}}" class="analysis-ai-badge">AI生成</view>
           <view class="analysis-text">解析：{{currentQuestion.analysis}}</view>
         </view>
       </view>

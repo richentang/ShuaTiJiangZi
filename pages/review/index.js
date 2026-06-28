@@ -106,14 +106,14 @@ Page({
     const wrongQuestions = storage.getWrongQuestions()
     const banks = storage.getBanks()
     const items = wrongQuestions.map(function (wrongItem) {
-      const question = storage.getQuestionById(wrongItem.questionId)
+      const question = storage.repairStoredData(storage.getQuestionById(wrongItem.questionId))
       if (!question) {
         return null
       }
 
-      const bank = banks.find(function (item) {
+      const bank = storage.repairStoredData(banks.find(function (item) {
         return item.id === question.bankId
-      })
+      }))
       const decoratedQuestion = questionUtil.decorateQuestion(question)
 
       return {
@@ -125,6 +125,7 @@ Page({
         userAnswer: wrongItem.userAnswer || '未作答',
         answer: questionUtil.formatAnswerWithOptions(question, wrongItem.answer || question.answer) || '暂无答案',
         analysis: question.analysis,
+        analysisSource: question.analysisSource || '',
         updatedText: formatDate(wrongItem.updatedAt)
       }
     }).filter(Boolean)

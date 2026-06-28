@@ -123,9 +123,34 @@ function importQuestions(payload) {
   }).then(function (res) {
     const result = res && res.result ? res.result : null
     if (result) {
-      setLocalBanksAndQuestions(result.banks || [], result.questions || [])
+      if (result.replaceBankQuestions && result.bankId) {
+        const allQuestions = storage.getQuestions()
+        const keptQuestions = allQuestions.filter(function (question) {
+          return question.bankId !== result.bankId
+        })
+        const nextQuestions = keptQuestions.concat(result.questions || [])
+        setLocalBanksAndQuestions(result.banks || [], nextQuestions)
+      } else {
+        setLocalBanksAndQuestions(result.banks || [], result.questions || [])
+      }
     }
     return result
+  })
+}
+
+function generateQuestionAnalyses(payload) {
+  return cloudService.callFunction('generateQuestionAnalyses', {
+    payload: payload || {}
+  }).then(function (res) {
+    return res && res.result ? res.result : null
+  })
+}
+
+function updateQuestionAnalyses(payload) {
+  return cloudService.callFunction('updateQuestionAnalyses', {
+    payload: payload || {}
+  }).then(function (res) {
+    return res && res.result ? res.result : null
   })
 }
 
@@ -166,6 +191,8 @@ module.exports = {
   getSystemBanks: getSystemBanks,
   saveBank: saveBank,
   deleteBank: deleteBank,
+  generateQuestionAnalyses: generateQuestionAnalyses,
+  updateQuestionAnalyses: updateQuestionAnalyses,
   importQuestions: importQuestions,
   getQuestionsByBank: getQuestionsByBank,
   getQuestionByIds: getQuestionByIds,

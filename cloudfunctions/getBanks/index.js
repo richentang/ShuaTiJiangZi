@@ -50,6 +50,7 @@ exports.main = async function () {
         answer: item.answer,
         answerText: item.answerText || '',
         analysis: item.analysis || '',
+        analysisSource: item.analysisSource || '',
         difficulty: item.difficulty || 'normal',
         tags: item.tags || [],
         sort: Number(item.sort) || 0,

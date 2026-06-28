@@ -18,13 +18,14 @@ function normalizeText(value) {
 
 function buildBanksWithQuestionCount(banks, questions) {
   return (banks || []).map(function (bank) {
+    const repairedBank = storage.repairStoredData(bank)
     const questionCount = typeof bank.questionCount === 'number'
       ? bank.questionCount
       : questions.filter(function (question) {
         return question.bankId === bank.id
       }).length
 
-    return Object.assign({}, bank, {
+    return Object.assign({}, repairedBank, {
       questionCount: questionCount,
       updatedText: formatDate(bank.updatedAt || bank.createdAt)
     })

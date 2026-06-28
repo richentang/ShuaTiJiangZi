@@ -23,7 +23,7 @@
 
       <view wx:if="{{summary.unansweredCount > 0}}" class="result-tip">
         <van-icon name="info-o" size="28rpx" color="#CCA730" />
-        <text>{{summary.unansweredCount}}道题目未作答，不计入正确率统计。</text>
+        <text>{{summary.unansweredCount}} 道题目未作答，不计入正确率统计。</text>
       </view>
 
       <view class="result-grid">

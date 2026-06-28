@@ -161,10 +161,11 @@ Page({
       return bank.sourceType !== 'system'
     })
     const importList = userBanks.map(function (bank) {
+      const repairedBank = storage.repairStoredData(bank)
       return {
-        id: bank.id,
-        name: bank.name,
-        sourceType: bank.sourceType || 'user',
+        id: repairedBank.id,
+        name: repairedBank.name,
+        sourceType: repairedBank.sourceType || 'user',
         count: getBankCount(bank, questions)
       }
     })
@@ -176,10 +177,12 @@ Page({
         return null
       }
 
+      const repairedBank = storage.repairStoredData(bank)
+
       return {
-        id: bank.id,
-        name: bank.name,
-        sourceType: bank.sourceType || 'user',
+        id: repairedBank.id,
+        name: repairedBank.name,
+        sourceType: repairedBank.sourceType || 'user',
         count: getBankCount(bank, questions)
       }
     }).filter(Boolean)

@@ -8,7 +8,7 @@ const THEME_OPTIONS = [
   },
   {
     value: 'night',
-    label: '黑夜模式',
+    label: '夜间模式',
     color: '#C14A4D'
   }
 ]

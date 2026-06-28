@@ -101,14 +101,14 @@ Page({
     const favoriteIds = storage.getFavoriteQuestions()
     const banks = storage.getBanks()
     const items = favoriteIds.map(function (questionId) {
-      const question = storage.getQuestionById(questionId)
+      const question = storage.repairStoredData(storage.getQuestionById(questionId))
       if (!question) {
         return null
       }
 
-      const bank = banks.find(function (item) {
+      const bank = storage.repairStoredData(banks.find(function (item) {
         return item.id === question.bankId
-      })
+      }))
       const decoratedQuestion = questionUtil.decorateQuestion(question)
 
       return {
@@ -119,6 +119,7 @@ Page({
         title: decoratedQuestion.title || question.title,
         answer: questionUtil.formatAnswerWithOptions(question) || '暂无答案',
         analysis: question.analysis,
+        analysisSource: question.analysisSource || '',
         updatedText: formatDate(question.updatedAt || question.createdAt)
       }
     }).filter(Boolean)
