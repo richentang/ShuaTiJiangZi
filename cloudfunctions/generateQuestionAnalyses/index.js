@@ -15,6 +15,102 @@ function normalizeOptions(options) {
   }) : []
 }
 
+function extractOptionLetters(value) {
+  const text = trim(Array.isArray(value) ? value.join('') : value).toUpperCase()
+  const matches = text.match(/[A-H]/g) || []
+  const letters = []
+
+  matches.forEach(function (letter) {
+    if (letters.indexOf(letter) === -1) {
+      letters.push(letter)
+    }
+  })
+
+  return letters
+}
+
+function normalizeJudgeAnswer(value) {
+  const text = trim(value).toLowerCase()
+
+  if (['正确', '对', '√', 'true', 't', 'yes', 'y', '1', 'v'].indexOf(text) > -1) {
+    return '正确'
+  }
+
+  if (['错误', '错', '×', 'x', 'false', 'f', 'no', 'n', '0'].indexOf(text) > -1) {
+    return '错误'
+  }
+
+  return ''
+}
+
+function splitBlankAnswers(value) {
+  if (Array.isArray(value)) {
+    return value.map(trim).filter(Boolean)
+  }
+
+  return trim(value)
+    .split(/(?:\s*[|｜/、,，;；]\s*|\n+)/)
+    .map(trim)
+    .filter(Boolean)
+}
+
+function hasReferenceAnswer(question) {
+  if (!question) {
+    return false
+  }
+
+  const answer = question.answer
+  if (Array.isArray(answer)) {
+    return answer.map(trim).filter(Boolean).length > 0
+  }
+
+  return !!trim(answer || question.answerText)
+}
+
+function buildAnswerText(answer, type) {
+  if (Array.isArray(answer)) {
+    if (type === 'multiple') {
+      return answer.join('、')
+    }
+
+    if (type === 'fill') {
+      return answer.join(answer.length > 1 ? ' | ' : ' / ')
+    }
+
+    return answer.join(' / ')
+  }
+
+  return trim(answer)
+}
+
+function normalizeGeneratedAnswer(question, rawAnswer) {
+  const type = trim(question && question.type)
+  const source = rawAnswer === undefined || rawAnswer === null ? '' : rawAnswer
+
+  if (type === 'single') {
+    const letters = extractOptionLetters(source)
+    return letters.length ? letters[0] : ''
+  }
+
+  if (type === 'multiple') {
+    return extractOptionLetters(source)
+  }
+
+  if (type === 'judge') {
+    return normalizeJudgeAnswer(source)
+  }
+
+  if (type === 'fill') {
+    return splitBlankAnswers(source)
+  }
+
+  if (Array.isArray(source)) {
+    return source.map(trim).filter(Boolean).join(' / ')
+  }
+
+  return trim(source)
+}
+
 function buildQuestionPrompt(question, index) {
   const answer = Array.isArray(question.answer)
     ? question.answer.join(', ')
@@ -31,7 +127,7 @@ function buildQuestionPrompt(question, index) {
     'Title: ' + trim(question.title),
     optionText,
     materialText,
-    '\nAnswer: ' + answer
+    '\nCurrent answer: ' + (answer || '[missing]')
   ].join('')
 }
 
@@ -102,9 +198,16 @@ async function generateAnalysesWithAi(bankName, questions) {
 
   const prompt = [
     'You are a question explanation assistant.',
-    'Generate concise Chinese explanations only for questions missing analysis.',
+    'Generate missing reference answers and concise Chinese explanations for the given questions.',
     'Return JSON only, no markdown code fences.',
-    'Required format: {"items":[{"index":0,"analysis":"..."}]}.',
+    'Required format: {"items":[{"index":0,"answer":"...","answerText":"...","analysis":"..."}]}.',
+    'If a question already has a current answer, keep the same answer and focus on analysis.',
+    'If current answer is [missing], infer the best reference answer from the title, options and material.',
+    'For single choice, answer must be one letter like "A".',
+    'For multiple choice, answer must be letters like "A,C,D".',
+    'For judge questions, answer must be "正确" or "错误".',
+    'For fill questions, answer can be separated with " | " for multiple blanks.',
+    'For essay questions, answer should be a concise reference answer.',
     'Keep each analysis to 1-3 short Chinese sentences.',
     'If it is a choice question, explain why the correct answer is right.',
     'Bank name: ' + trim(bankName || 'Imported Bank'),
@@ -142,16 +245,16 @@ exports.main = async function (event) {
   const payload = event && event.payload ? event.payload : {}
   const bankName = payload.bankName || ''
   const questions = Array.isArray(payload.questions) ? payload.questions : []
-  const missingQuestions = questions.map(function (question, index) {
+  const questionsNeedingAi = questions.map(function (question, index) {
     return {
       index: index,
       question: question
     }
   }).filter(function (item) {
-    return !trim(item.question && item.question.analysis)
+    return !trim(item.question && item.question.analysis) || !hasReferenceAnswer(item.question)
   })
 
-  if (!missingQuestions.length) {
+  if (!questionsNeedingAi.length) {
     return {
       questions: questions,
       generatedCount: 0,
@@ -160,44 +263,65 @@ exports.main = async function (event) {
   }
 
   try {
-    const generatedItems = await generateAnalysesWithAi(bankName, missingQuestions.map(function (item) {
+    const generatedItems = await generateAnalysesWithAi(bankName, questionsNeedingAi.map(function (item) {
       return item.question
     }))
-    const analysisMap = {}
+    const generatedMap = {}
 
     generatedItems.forEach(function (item) {
       const itemIndex = Number(item && item.index)
-      if (!Number.isNaN(itemIndex) && trim(item && item.analysis)) {
-        analysisMap[itemIndex] = trim(item.analysis)
+      if (!Number.isNaN(itemIndex)) {
+        generatedMap[itemIndex] = item || {}
       }
     })
 
     const nextQuestions = questions.map(function (question, originalIndex) {
-      if (trim(question.analysis)) {
+      const missingIndex = questionsNeedingAi.findIndex(function (item) {
+        return item.index === originalIndex
+      })
+      const generatedItem = generatedMap[missingIndex] || {}
+      const generatedAnalysis = trim(generatedItem.analysis)
+      const hasAnswer = hasReferenceAnswer(question)
+      const generatedAnswer = hasAnswer ? question.answer : normalizeGeneratedAnswer(question, generatedItem.answer || generatedItem.answerText)
+      const generatedHasAnswer = Array.isArray(generatedAnswer)
+        ? generatedAnswer.length > 0
+        : !!trim(generatedAnswer)
+
+      if (missingIndex === -1) {
         return Object.assign({}, question, {
-          analysisSource: question.analysisSource === 'ai' ? 'ai' : 'manual'
+          analysisSource: trim(question.analysis)
+            ? (question.analysisSource === 'ai' ? 'ai' : 'manual')
+            : ''
         })
       }
 
-      const missingIndex = missingQuestions.findIndex(function (item) {
-        return item.index === originalIndex
-      })
-      const generatedAnalysis = analysisMap[missingIndex]
+      const patch = {}
 
-      if (!generatedAnalysis) {
-        return Object.assign({}, question)
+      if (!trim(question.analysis) && generatedAnalysis) {
+        patch.analysis = generatedAnalysis
+        patch.analysisSource = 'ai'
+      } else if (trim(question.analysis)) {
+        patch.analysisSource = question.analysisSource === 'ai' ? 'ai' : 'manual'
       }
 
-      return Object.assign({}, question, {
-        analysis: generatedAnalysis,
-        analysisSource: 'ai'
-      })
+      if (!hasAnswer && generatedHasAnswer) {
+        patch.answer = generatedAnswer
+        patch.answerText = buildAnswerText(generatedAnswer, trim(question.type))
+        if (trim(question.type) === 'fill') {
+          patch.blankCount = Array.isArray(generatedAnswer) ? generatedAnswer.length : 1
+        }
+      }
+
+      return Object.assign({}, question, patch)
     })
 
     return {
       questions: nextQuestions,
       generatedCount: nextQuestions.filter(function (item) {
         return item.analysisSource === 'ai'
+      }).length,
+      generatedAnswerCount: nextQuestions.filter(function (item, index) {
+        return !hasReferenceAnswer(questions[index]) && hasReferenceAnswer(item)
       }).length
     }
   } catch (error) {

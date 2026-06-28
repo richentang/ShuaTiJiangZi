@@ -88,7 +88,13 @@ exports.main = async function (event) {
       updatedAt: item.updatedAt,
       sourceType: item.sourceType || 'user',
       ownerOpenId: item.ownerOpenId,
-      creatorOpenId: item.creatorOpenId
+      creatorOpenId: item.creatorOpenId,
+      importMode: item.importMode || '',
+      aiCompletionStatus: item.aiCompletionStatus || '',
+      aiCompletionMissingCount: Number(item.aiCompletionMissingCount) || 0,
+      aiCompletionUpdatedAt: item.aiCompletionUpdatedAt || 0,
+      aiCompletionCompletedAt: item.aiCompletionCompletedAt || 0,
+      aiCompletionError: item.aiCompletionError || ''
     }
   })
 

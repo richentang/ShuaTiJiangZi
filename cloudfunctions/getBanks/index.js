@@ -23,7 +23,14 @@ exports.main = async function () {
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,
       ownerOpenId: item.ownerOpenId || wxContext.OPENID,
-      creatorOpenId: item.creatorOpenId || wxContext.OPENID
+      creatorOpenId: item.creatorOpenId || wxContext.OPENID,
+      sourceType: item.sourceType || 'user',
+      importMode: item.importMode || '',
+      aiCompletionStatus: item.aiCompletionStatus || '',
+      aiCompletionMissingCount: Number(item.aiCompletionMissingCount) || 0,
+      aiCompletionUpdatedAt: item.aiCompletionUpdatedAt || 0,
+      aiCompletionCompletedAt: item.aiCompletionCompletedAt || 0,
+      aiCompletionError: item.aiCompletionError || ''
     }
   })
 

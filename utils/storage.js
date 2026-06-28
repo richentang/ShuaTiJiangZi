@@ -14,6 +14,7 @@ const STORAGE_KEYS = {
 const DEFAULT_SETTINGS = {
   dailyGoalMinutes: 20,
   themeMode: 'day',
+  aiImportEnabled: false,
   createdAt: '',
   updatedAt: ''
 }
@@ -185,7 +186,13 @@ function upsertBank(bank) {
     id: bank.id || createId('bank'),
     createdAt: bank.createdAt || timestamp,
     updatedAt: timestamp,
-    questionCount: bank.questionCount || 0
+    questionCount: bank.questionCount || 0,
+    importMode: bank.importMode || '',
+    aiCompletionStatus: bank.aiCompletionStatus || '',
+    aiCompletionMissingCount: Number(bank.aiCompletionMissingCount) || 0,
+    aiCompletionUpdatedAt: bank.aiCompletionUpdatedAt || 0,
+    aiCompletionCompletedAt: bank.aiCompletionCompletedAt || 0,
+    aiCompletionError: bank.aiCompletionError || ''
   })
   const index = banks.findIndex(function (item) {
     return item.id === nextBank.id

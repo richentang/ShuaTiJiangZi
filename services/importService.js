@@ -79,7 +79,7 @@ function normalizeImportLine(line) {
 }
 
 function normalizeImportedQuestionText(text) {
-  return normalizeText(String(text || ''))
+  return normalizeText(stripXmlResidue(String(text || '')))
     .replace(/[（(]\s*[)）]/g, '____')
     .replace(/([。！？；;])(?=\d+[\.．、:：)）]\s*)/g, '$1\n')
     .replace(/([。！？；;])(?=[A-H][\.．、)）]\s*)/g, '$1\n')
@@ -89,19 +89,88 @@ function normalizeImportedQuestionText(text) {
     .replace(/\n{3,}/g, '\n\n')
 }
 
+function stripXmlResidue(text) {
+  return String(text || '')
+    .replace(/<\?xml[\s\S]*?\?>/g, '')
+    .replace(/<\/?(?:w|wp|wps|w14|w15|w16|r|a|v|o|mc):[^>]+>/g, '')
+}
+
+function getReadableTextRatio(text) {
+  const compact = String(text || '').replace(/\s+/g, '')
+  if (!compact) {
+    return 0
+  }
+
+  const readable = compact.match(/[\u4e00-\u9fa5A-Za-z0-9，。！？；：、“”‘’（）()《》,.!?;:'"\-_]/g) || []
+  return readable.length / compact.length
+}
+
+function getXmlResidueScore(text) {
+  const source = String(text || '')
+  const matches = source.match(/<\/?(?:w|wp|wps|w14|w15|w16|r|a|v|o|mc):[^>]+>|&lt;\/?(?:w|wp|wps|w14|w15|w16|r|a|v|o|mc):/g) || []
+  return matches.length
+}
+
+function detectTextQuality(text, sourceType) {
+  const normalized = normalizeText(text)
+  const compactLength = normalized.replace(/\s+/g, '').length
+  const xmlScore = getXmlResidueScore(normalized)
+  const readableRatio = getReadableTextRatio(normalized)
+  const hasQuestionSignals = /(?:\d+[.．、)]|[A-H][.．、)]|答案|解析|选择题|判断题|填空题|简答题)/.test(normalized)
+  const shouldRequireQuestionSignals = sourceType === 'docx' || sourceType === 'pdf'
+  const status = (
+    compactLength < 12 ||
+    xmlScore > 0 ||
+    readableRatio < 0.45 ||
+    (shouldRequireQuestionSignals && compactLength > 80 && !hasQuestionSignals)
+  ) ? 'poor' : 'good'
+
+  return {
+    status: status,
+    compactLength: compactLength,
+    xmlScore: xmlScore,
+    readableRatio: readableRatio,
+    hasQuestionSignals: hasQuestionSignals
+  }
+}
+
+function assertReadableExtractedText(text, sourceType) {
+  const quality = detectTextQuality(text, sourceType)
+
+  if (quality.status === 'good') {
+    return text
+  }
+
+  if (sourceType === 'docx') {
+    throw new Error('Word 文档文字提取异常，请将正文复制为纯文本/Markdown 后重试，或另存为更干净的 docx。')
+  }
+
+  if (sourceType === 'pdf') {
+    throw new Error('PDF 文字提取质量较低。当前版本暂未接入 OCR，请使用文字版 PDF，或复制正文文本后再导入。')
+  }
+
+  throw new Error('文档文字提取质量较低，请检查文件内容后重试。')
+}
+
 function extractDocxText(documentXml) {
   const paragraphs = []
-  const paragraphReg = /<w:p[\s\S]*?<\/w:p>/g
+  const paragraphReg = /<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g
   let paragraphMatch
 
   while ((paragraphMatch = paragraphReg.exec(documentXml))) {
     const paragraphXml = paragraphMatch[0]
     const textParts = []
-    const textReg = /<w:t[^>]*>([\s\S]*?)<\/w:t>/g
-    let textMatch
+    const tokenReg = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\s*\/>|<w:br\s*\/>|<w:cr\s*\/>/g
+    let tokenMatch
 
-    while ((textMatch = textReg.exec(paragraphXml))) {
-      textParts.push(decodeXml(textMatch[1]))
+    while ((tokenMatch = tokenReg.exec(paragraphXml))) {
+      if (tokenMatch[1] !== undefined) {
+        textParts.push(decodeXml(tokenMatch[1]))
+      } else if (/^<w:tab/.test(tokenMatch[0])) {
+        textParts.push(' ')
+      } else {
+        textParts.push('\n')
+      }
     }
 
     if (textParts.length) {
@@ -1065,7 +1134,7 @@ function readTextFromFile(file) {
         throw new Error('未读取到 Word 正文内容，请确认文件未损坏。')
       }
 
-      return extractDocxText(documentXml)
+      return assertReadableExtractedText(extractDocxText(documentXml), 'docx')
     })
   }
 
@@ -1091,7 +1160,7 @@ function readTextFromFile(file) {
         throw new Error('未能从 PDF 中读取到文字，请确认不是扫描图片 PDF。')
       }
 
-      return text
+      return assertReadableExtractedText(text, 'pdf')
     })
   }
 
@@ -1121,5 +1190,7 @@ function importBankFromFile() {
 module.exports = {
   importBankFromFile: importBankFromFile,
   parseQuestionBank: parseQuestionBank,
-  readTextFromFile: readTextFromFile
+  readTextFromFile: readTextFromFile,
+  getFileExt: getFileExt,
+  detectTextQuality: detectTextQuality
 }

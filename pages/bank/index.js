@@ -1,5 +1,7 @@
 const storage = require('../../utils/storage')
 const bankCloudService = require('../../services/bankCloudService')
+const aiCompletionNotifier = require('../../utils/aiCompletionNotifier')
+const aiCompletionPoller = require('../../utils/aiCompletionPoller')
 
 function formatDate(timestamp) {
   if (!timestamp) {
@@ -27,6 +29,10 @@ function buildBanksWithQuestionCount(banks, questions) {
 
     return Object.assign({}, repairedBank, {
       questionCount: questionCount,
+      aiCompletionStatus: repairedBank.aiCompletionStatus || '',
+      aiCompletionText: repairedBank.aiCompletionStatus === 'processing'
+        ? 'AI 正在补全答案与解析'
+        : (repairedBank.aiCompletionStatus === 'failed' ? 'AI 补全未完成' : ''),
       updatedText: formatDate(bank.updatedAt || bank.createdAt)
     })
   })
@@ -84,7 +90,17 @@ Page({
     this.setData({
       themeMode: themeMode
     })
-    this.loadBanks()
+    this.loadBanks().finally(function () {
+      this.startAiCompletionPoller()
+    }.bind(this))
+  },
+
+  onHide() {
+    this.stopAiCompletionPoller()
+  },
+
+  onUnload() {
+    this.stopAiCompletionPoller()
   },
 
   onPullDownRefresh() {
@@ -97,6 +113,7 @@ Page({
     const page = this
 
     if (storage.isLoggedIn()) {
+      const processingSnapshot = aiCompletionNotifier.snapshotProcessingBankIds()
       return Promise.allSettled([
         bankCloudService.getBanks(),
         bankCloudService.getSystemBanks()
@@ -107,6 +124,8 @@ Page({
           allBanks: banks
         })
         page.applyFilters()
+        aiCompletionNotifier.notifyReadyBanks(processingSnapshot)
+        page.startAiCompletionPoller()
       })
     }
 
@@ -121,6 +140,32 @@ Page({
       })
       page.applyFilters()
     })
+  },
+
+  refreshLocalBankList() {
+    const questions = storage.getQuestions()
+    const banks = buildBanksWithQuestionCount(storage.getBanks(), questions)
+
+    this.setData({
+      allBanks: banks
+    })
+    this.applyFilters()
+  },
+
+  startAiCompletionPoller() {
+    if (!this.aiCompletionPoller) {
+      this.aiCompletionPoller = aiCompletionPoller.createPoller(function () {
+        this.refreshLocalBankList()
+      }.bind(this))
+    }
+
+    this.aiCompletionPoller.start()
+  },
+
+  stopAiCompletionPoller() {
+    if (this.aiCompletionPoller) {
+      this.aiCompletionPoller.stop()
+    }
   },
 
   getBanksForActiveTab() {
@@ -200,15 +245,51 @@ Page({
     this.applyFilters()
   },
 
+  getBankByEvent(event) {
+    const bankId = event.currentTarget.dataset.id
+    return (this.data.allBanks || []).find(function (bank) {
+      return bank.id === bankId
+    }) || null
+  },
+
+  guardBankReady(bank) {
+    if (!bank) {
+      return true
+    }
+
+    if (bank.aiCompletionStatus === 'processing') {
+      wx.showToast({
+        title: 'AI正在补全答案和解析，请稍后再刷题',
+        icon: 'none'
+      })
+      return false
+    }
+
+    if (bank.aiCompletionStatus === 'failed') {
+      wx.showToast({
+        title: 'AI补全未完成，暂不能刷题',
+        icon: 'none'
+      })
+      return false
+    }
+
+    return true
+  },
+
   startQuiz(event) {
     const bankId = event.currentTarget.dataset.id
     const questionCount = Number(event.currentTarget.dataset.count || 0)
+    const bank = this.getBankByEvent(event)
 
     if (!questionCount) {
       wx.showToast({
         title: '该题库暂无题目',
         icon: 'none'
       })
+      return
+    }
+
+    if (!this.guardBankReady(bank)) {
       return
     }
 
@@ -220,12 +301,17 @@ Page({
   startRecite(event) {
     const bankId = event.currentTarget.dataset.id
     const questionCount = Number(event.currentTarget.dataset.count || 0)
+    const bank = this.getBankByEvent(event)
 
     if (!questionCount) {
       wx.showToast({
         title: '该题库暂无题目',
         icon: 'none'
       })
+      return
+    }
+
+    if (!this.guardBankReady(bank)) {
       return
     }
 

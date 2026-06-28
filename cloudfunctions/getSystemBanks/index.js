@@ -23,7 +23,13 @@ exports.main = async function () {
         updatedAt: item.updatedAt,
         sourceType: item.sourceType || 'system',
         ownerOpenId: item.ownerOpenId || 'system',
-        creatorOpenId: item.creatorOpenId || 'system'
+        creatorOpenId: item.creatorOpenId || 'system',
+        importMode: item.importMode || '',
+        aiCompletionStatus: item.aiCompletionStatus || '',
+        aiCompletionMissingCount: Number(item.aiCompletionMissingCount) || 0,
+        aiCompletionUpdatedAt: item.aiCompletionUpdatedAt || 0,
+        aiCompletionCompletedAt: item.aiCompletionCompletedAt || 0,
+        aiCompletionError: item.aiCompletionError || ''
       }
     })
   }

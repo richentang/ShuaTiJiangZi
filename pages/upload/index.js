@@ -1,6 +1,7 @@
 const storage = require('../../utils/storage')
 const questionUtil = require('../../utils/question')
 const importService = require('../../services/importService')
+const bankCloudService = require('../../services/bankCloudService')
 
 const SAMPLE_TEXT = [
   '选择题',
@@ -62,14 +63,63 @@ function stripExt(fileName) {
   return String(fileName || '导入题库').replace(/\.[^.]+$/, '')
 }
 
+function canUseOcr(fileExt) {
+  return ['pdf', 'docx', 'png', 'jpg', 'jpeg'].indexOf(String(fileExt || '').toLowerCase()) > -1
+}
+
+function buildOcrCloudPath(fileName) {
+  const safeName = String(fileName || 'import-file')
+    .replace(/[\\/:*?"<>|\s]+/g, '_')
+    .slice(-80)
+  return 'ocr-imports/' + Date.now() + '-' + Math.random().toString(16).slice(2) + '-' + safeName
+}
+
+function uploadFileForOcr(file, fileExt) {
+  return wx.cloud.uploadFile({
+    cloudPath: buildOcrCloudPath(file.name || file.path),
+    filePath: file.path
+  }).then(function (res) {
+    return bankCloudService.ocrExtractText({
+      fileID: res.fileID,
+      sourceType: fileExt
+    })
+  })
+}
+
+function getFriendlyOcrError(error, fallbackError) {
+  const message = String(
+    (error && (error.message || error.errMsg)) ||
+    (fallbackError && (fallbackError.message || fallbackError.errMsg)) ||
+    ''
+  )
+
+  if (message.indexOf('OCR_SECRET_MISSING') > -1) {
+    return 'OCR 云函数缺少密钥。请在 ocrExtractText 的环境变量中配置 OCR_SECRET_ID 和 OCR_SECRET_KEY，保存后重新部署。'
+  }
+
+  if (message.indexOf('SecretId') > -1 || message.indexOf('AuthFailure') > -1 || message.indexOf('Unauthorized') > -1) {
+    return 'OCR 鉴权失败，请检查 OCR_SECRET_ID / OCR_SECRET_KEY 是否来自腾讯云 API 密钥，并确认 OCR 服务已开通。'
+  }
+
+  if (message.indexOf('DOCX_IMAGE_NOT_FOUND') > -1) {
+    return '这个 Word 中没有可 OCR 的图片。请换扫描 PDF/图片，或把 Word 另存为文字正常的 docx 后再导入。'
+  }
+
+  return message || '暂时无法识别该文件，请换文字版文档或稍后重试。'
+}
+
 function buildDraftPayload(page, parsed) {
   const settings = storage.getSettings()
   const targetBankId = settings.uploadBankId || ''
   const targetBank = targetBankId ? storage.getBankById(targetBankId) : null
+  const meta = parsed && parsed.meta ? parsed.meta : {}
 
   return {
     id: storage.createId('draft'),
     sourceText: page.data.importText,
+    importMode: meta.usedAi ? 'ai' : 'template',
+    sourceFileType: page.data.currentSourceType || '',
+    importWarnings: Array.isArray(parsed && parsed.warnings) ? parsed.warnings : [],
     targetBankId: targetBank ? targetBank.id : '',
     targetBankName: targetBank ? targetBank.name : '',
     bank: Object.assign({}, parsed.bank, {
@@ -230,11 +280,17 @@ Page({
   data: {
     suggestedBankName: '',
     importText: '',
-    importing: false
+    importing: false,
+    aiImportEnabled: false,
+    currentSourceType: ''
   },
 
   onShow() {
     storage.initStorage()
+    const settings = storage.getSettings() || {}
+    this.setData({
+      aiImportEnabled: !!settings.aiImportEnabled
+    })
   },
 
   goBack() {
@@ -265,7 +321,8 @@ Page({
   clearText() {
     this.setData({
       importText: '',
-      suggestedBankName: ''
+      suggestedBankName: '',
+      currentSourceType: ''
     })
     storage.saveSettings({
       uploadBankId: ''
@@ -286,18 +343,31 @@ Page({
     wx.chooseMessageFile({
       count: 1,
       type: 'file',
-      extension: ['docx', 'txt', 'md', 'pdf', 'xlsx'],
+      extension: ['docx', 'txt', 'md', 'pdf', 'xlsx', 'png', 'jpg', 'jpeg'],
       success: function (res) {
         const file = res.tempFiles[0]
+        const fileExt = importService.getFileExt(file.name || file.path)
+        if (page.data.aiImportEnabled && ['png', 'jpg', 'jpeg'].indexOf(fileExt) > -1) {
+          page.handleImportFileReadError(file, fileExt, new Error('IMAGE_REQUIRES_OCR'))
+          return
+        }
         importService.readTextFromFile(file).then(function (text) {
           page.setData({
             importText: text,
             importing: false,
-            suggestedBankName: stripExt(file.name || file.path)
+            suggestedBankName: stripExt(file.name || file.path),
+            currentSourceType: fileExt
           }, function () {
-            page.createDraftFromText()
+            page.createDraftFromImportedContent({
+              rawText: text,
+              sourceType: fileExt,
+              fileName: file.name || file.path
+            })
           })
         }).catch(function (error) {
+          if (page.handleImportFileReadError(file, fileExt, error)) {
+            return
+          }
           page.setData({
             importing: false
           })
@@ -322,16 +392,63 @@ Page({
     })
   },
 
-  onToggleAi() {
-    wx.showToast({
-      title: '当前优先使用模板导入',
-      icon: 'none'
+  handleImportFileReadError(file, fileExt, originalError) {
+    const page = this
+
+    if (!this.data.aiImportEnabled || !canUseOcr(fileExt)) {
+      return false
+    }
+
+    wx.showLoading({
+      title: 'OCR识别中'
     })
+
+    uploadFileForOcr(file, fileExt).then(function (ocrResult) {
+      wx.hideLoading()
+      const text = String(ocrResult && ocrResult.text || '').trim()
+
+      if (!text) {
+        throw new Error('OCR_EMPTY_TEXT')
+      }
+
+      page.setData({
+        importText: text,
+        importing: false,
+        suggestedBankName: stripExt(file.name || file.path),
+        currentSourceType: fileExt
+      }, function () {
+        page.createDraftFromImportedContent({
+          rawText: text,
+          sourceType: fileExt,
+          fileName: file.name || file.path,
+          usedOcr: true
+        })
+      })
+    }).catch(function (ocrError) {
+      wx.hideLoading()
+      page.setData({
+        importing: false
+      })
+      wx.showModal({
+        title: 'OCR识别失败',
+        content: getFriendlyOcrError(ocrError, originalError),
+        showCancel: false
+      })
+    })
+
+    return true
   },
 
-  showAiComingSoon() {
+  onToggleAi() {
+    const nextValue = !this.data.aiImportEnabled
+    this.setData({
+      aiImportEnabled: nextValue
+    })
+    storage.saveSettings({
+      aiImportEnabled: nextValue
+    })
     wx.showToast({
-      title: '此功能敬请期待',
+      title: nextValue ? '已开启 AI 导入' : '已关闭 AI 导入',
       icon: 'none'
     })
   },
@@ -436,23 +553,148 @@ Page({
       return
     }
 
-    const parsed = questionUtil.parseQuestionText(text, {
-      bankName: this.data.suggestedBankName || '导入题库'
+    this.createDraftFromImportedContent({
+      rawText: text,
+      sourceType: this.data.currentSourceType || 'text',
+      fileName: this.data.suggestedBankName || '导入题库'
     })
-    const questions = parsed.questions
+  },
 
-    if (!questions.length) {
-      wx.showModal({
-        title: '暂时没识别出标准题目',
-        content: '这份文档暂时没法直接生成题库草稿。你可以先检查是否有题型标题、题号、答案，或者把一小段题目发我，我继续把解析规则补齐。',
-        showCancel: false
+  createDraftFromImportedContent(payload) {
+    const page = this
+    const rawText = String(payload && payload.rawText || '').trim()
+    const sourceType = String(payload && payload.sourceType || 'text').toLowerCase()
+    const fileName = payload && payload.fileName ? String(payload.fileName) : ''
+
+    if (!rawText) {
+      wx.showToast({
+        title: '请先导入或粘贴题目内容',
+        icon: 'none'
       })
       return
     }
 
-    storage.saveImportDraft(buildDraftPayload(this, parsed))
-    wx.navigateTo({
-      url: '/pages/import-draft/index'
+    this.setData({
+      importing: true
+    })
+
+    const parseByTemplate = function () {
+      const parsed = questionUtil.parseQuestionText(rawText, {
+        bankName: page.data.suggestedBankName || '导入题库'
+      })
+      const questions = parsed.questions
+
+      if (!questions.length) {
+        throw new Error('暂时没识别出标准题目')
+      }
+
+      return parsed
+    }
+
+    const fallbackParse = function (showTip) {
+      const parsed = parseByTemplate()
+
+      storage.saveImportDraft(buildDraftPayload(page, Object.assign({}, parsed, {
+        meta: {
+          usedAi: false,
+          fallbackUsed: !!showTip
+        },
+        warnings: showTip ? ['AI 识别未完成，已切换为模板解析。'] : []
+      })))
+
+      page.setData({
+        importing: false
+      })
+
+      if (showTip) {
+        wx.showToast({
+          title: 'AI 识别未完成，已切换模板解析',
+          icon: 'none'
+        })
+      }
+
+      wx.navigateTo({
+        url: '/pages/import-draft/index'
+      })
+    }
+
+    const saveDraftAndNavigate = function (parsed) {
+      storage.saveImportDraft(buildDraftPayload(page, parsed))
+      page.setData({
+        importing: false
+      })
+      wx.navigateTo({
+        url: '/pages/import-draft/index'
+      })
+    }
+
+    if (!this.data.aiImportEnabled) {
+      try {
+        fallbackParse(false)
+      } catch (error) {
+        this.setData({
+          importing: false
+        })
+        wx.showModal({
+          title: '暂时没识别出标准题目',
+          content: '这份文档暂时没法直接生成题库草稿。你可以先检查是否有题型标题、题号、答案，或者把一小段题目发我，我继续把解析规则补齐。',
+          showCancel: false
+        })
+      }
+      return
+    }
+
+    bankCloudService.aiImportQuestions({
+      sourceType: sourceType,
+      bankName: this.data.suggestedBankName || '导入题库',
+      rawText: rawText,
+      fileName: fileName
+    }).then(function (result) {
+      if (!result || !Array.isArray(result.questions) || !result.questions.length) {
+        throw new Error('AI_EMPTY_RESULT')
+      }
+
+      try {
+        const templateParsed = parseByTemplate()
+        const templateCount = Array.isArray(templateParsed.questions) ? templateParsed.questions.length : 0
+        const aiCount = Array.isArray(result.questions) ? result.questions.length : 0
+
+        if (templateCount >= 3 && aiCount < Math.max(3, Math.floor(templateCount * 0.7))) {
+          storage.saveImportDraft(buildDraftPayload(page, Object.assign({}, templateParsed, {
+            meta: {
+              usedAi: false,
+              fallbackUsed: true
+            },
+            warnings: ['AI 识别题目数量偏少，已自动采用模板解析结果。']
+          })))
+          page.setData({
+            importing: false
+          })
+          wx.showToast({
+            title: '已采用模板解析',
+            icon: 'none'
+          })
+          wx.navigateTo({
+            url: '/pages/import-draft/index'
+          })
+          return
+        }
+      } catch (error) {}
+
+      saveDraftAndNavigate(result)
+    }).catch(function () {
+      try {
+        fallbackParse(true)
+      } catch (fallbackError) {
+        page.setData({
+          importing: false
+        })
+        wx.showModal({
+          title: '导入失败',
+          content: 'AI 导入和模板解析都未成功，请检查文档内容后重试。扫描版 PDF 当前暂不支持。',
+          showCancel: false
+        })
+      }
     })
   }
 })

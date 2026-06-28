@@ -24,7 +24,13 @@ async function listBanks(openid) {
       updatedAt: item.updatedAt,
       ownerOpenId: item.ownerOpenId,
       creatorOpenId: item.creatorOpenId,
-      sourceType: item.sourceType || 'user'
+      sourceType: item.sourceType || 'user',
+      importMode: item.importMode || '',
+      aiCompletionStatus: item.aiCompletionStatus || '',
+      aiCompletionMissingCount: Number(item.aiCompletionMissingCount) || 0,
+      aiCompletionUpdatedAt: item.aiCompletionUpdatedAt || 0,
+      aiCompletionCompletedAt: item.aiCompletionCompletedAt || 0,
+      aiCompletionError: item.aiCompletionError || ''
     }
   })
 }
@@ -147,7 +153,13 @@ exports.main = async function (event) {
     updatedAt: now,
     ownerOpenId: wxContext.OPENID,
     creatorOpenId: wxContext.OPENID,
-    sourceType: bank.sourceType || 'user'
+    sourceType: bank.sourceType || 'user',
+    importMode: bank.importMode || '',
+    aiCompletionStatus: bank.aiCompletionStatus || '',
+    aiCompletionMissingCount: Number(bank.aiCompletionMissingCount) || 0,
+    aiCompletionUpdatedAt: bank.aiCompletionUpdatedAt || 0,
+    aiCompletionCompletedAt: bank.aiCompletionCompletedAt || 0,
+    aiCompletionError: bank.aiCompletionError || ''
   }
 
   if (bankQuery.data && bankQuery.data.length) {
@@ -193,7 +205,13 @@ exports.main = async function (event) {
     updatedAt: now,
     ownerOpenId: wxContext.OPENID,
     creatorOpenId: wxContext.OPENID,
-    sourceType: bank.sourceType || 'user'
+    sourceType: bank.sourceType || 'user',
+    importMode: bank.importMode || '',
+    aiCompletionStatus: bank.aiCompletionStatus || '',
+    aiCompletionMissingCount: Number(bank.aiCompletionMissingCount) || 0,
+    aiCompletionUpdatedAt: bank.aiCompletionUpdatedAt || 0,
+    aiCompletionCompletedAt: bank.aiCompletionCompletedAt || 0,
+    aiCompletionError: bank.aiCompletionError || ''
   }
 
   return {

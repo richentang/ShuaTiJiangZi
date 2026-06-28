@@ -146,9 +146,31 @@ function generateQuestionAnalyses(payload) {
   })
 }
 
+function aiImportQuestions(payload) {
+  return cloudService.callFunction('aiImportQuestions', {
+    payload: payload || {}
+  }).then(function (res) {
+    return res && res.result ? res.result : null
+  })
+}
+
+function ocrExtractText(payload) {
+  return cloudService.callFunction('ocrExtractText', payload || {}).then(function (res) {
+    return res && res.result ? res.result : null
+  })
+}
+
 function updateQuestionAnalyses(payload) {
   return cloudService.callFunction('updateQuestionAnalyses', {
     payload: payload || {}
+  }).then(function (res) {
+    return res && res.result ? res.result : null
+  })
+}
+
+function completeBankAiQuestions(bankId) {
+  return cloudService.callFunction('completeBankAiQuestions', {
+    bankId: bankId
   }).then(function (res) {
     return res && res.result ? res.result : null
   })
@@ -191,8 +213,11 @@ module.exports = {
   getSystemBanks: getSystemBanks,
   saveBank: saveBank,
   deleteBank: deleteBank,
+  aiImportQuestions: aiImportQuestions,
+  ocrExtractText: ocrExtractText,
   generateQuestionAnalyses: generateQuestionAnalyses,
   updateQuestionAnalyses: updateQuestionAnalyses,
+  completeBankAiQuestions: completeBankAiQuestions,
   importQuestions: importQuestions,
   getQuestionsByBank: getQuestionsByBank,
   getQuestionByIds: getQuestionByIds,

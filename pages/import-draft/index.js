@@ -306,6 +306,24 @@ function hasQuestionContentForAi(question) {
   return !!(title && (answerText || optionCount || answerItemCount))
 }
 
+function hasReferenceAnswer(question) {
+  if (!question) {
+    return false
+  }
+
+  if (Array.isArray(question.answer)) {
+    return question.answer.map(function (item) {
+      return String(item || '').trim()
+    }).filter(Boolean).length > 0
+  }
+
+  return !!String(question.answer || question.answerText || '').trim()
+}
+
+function needsAiCompletion(question) {
+  return !hasReferenceAnswer(question) && !String(question && question.analysis || '').trim()
+}
+
 Page({
   data: {
     draftId: '',
@@ -805,6 +823,8 @@ Page({
 
     const bankName = String(this.data.bankName || '').trim() || '导入题库'
     const targetBankId = this.data.targetBankId || ''
+    const draft = storage.getImportDraft() || {}
+    const isAiImport = draft.importMode === 'ai'
     const existingQuestions = targetBankId ? storage.getQuestionsByBankId(targetBankId) : []
     const normalizedQuestions = this.data.questions.map(function (question, index) {
       return questionUtil.normalizeQuestion(
@@ -821,9 +841,12 @@ Page({
       })
       storage.clearImportDraft()
 
+      const hasCompletionTask = latestQuestionsToSave.some(needsAiCompletion)
       wx.showModal({
         title: '导入完成',
-        content: '成功导入 ' + latestQuestionsToSave.length + ' 题',
+        content: hasCompletionTask
+          ? '成功导入 ' + latestQuestionsToSave.length + ' 题。AI 正在后台补全答案和解析，完成前暂不能刷题，完成后会通知你。'
+          : '成功导入 ' + latestQuestionsToSave.length + ' 题',
         showCancel: false,
         success: function () {
           wx.switchTab({
@@ -847,6 +870,20 @@ Page({
 
     prepareQuestions().then(function (preparedQuestions) {
       latestQuestionsToSave = existingQuestions.concat(preparedQuestions)
+      const completionMissingCount = latestQuestionsToSave.filter(needsAiCompletion).length
+      const needsCompletion = completionMissingCount > 0
+
+      if (needsCompletion && !storage.isLoggedIn()) {
+        this.setData({
+          importing: false
+        })
+        wx.showModal({
+          title: '需要登录',
+          content: '这批题目需要后台 AI 补全答案和解析。请先登录微信账号后再上传，补全完成前题库会暂时锁定。',
+          showCancel: false
+        })
+        return null
+      }
 
       if (storage.isLoggedIn()) {
         return bankCloudService.importQuestions({
@@ -856,10 +893,24 @@ Page({
             name: bankName,
             description: this.data.bankDescription,
             createdAt: Date.now(),
-            sourceType: 'user'
+            sourceType: 'user',
+            importMode: needsCompletion ? 'ai_completion' : (isAiImport ? 'ai' : 'template'),
+            aiCompletionStatus: needsCompletion ? 'processing' : 'ready',
+            aiCompletionMissingCount: completionMissingCount,
+            aiCompletionUpdatedAt: needsCompletion ? Date.now() : 0,
+            aiCompletionCompletedAt: needsCompletion ? 0 : Date.now(),
+            aiCompletionError: ''
           },
           questions: latestQuestionsToSave
-        }).then(function () {
+        }).then(function (result) {
+          const importedBankId = result && result.bankId ? result.bankId : targetBankId
+          if (needsCompletion && importedBankId) {
+            bankCloudService.completeBankAiQuestions(importedBankId).then(function () {
+              return bankCloudService.getBanks()
+            }).catch(function (error) {
+              console.warn('completeBankAiQuestions failed', error)
+            })
+          }
           finishSuccess()
         }.bind(this))
       }
@@ -883,6 +934,14 @@ Page({
           bankId: bankId,
           sort: index
         })
+      }))
+      storage.upsertBank(Object.assign({}, storage.getBankById(bankId), {
+        importMode: needsCompletion ? 'ai_completion' : (isAiImport ? 'ai' : 'template'),
+        aiCompletionStatus: needsCompletion ? 'processing' : 'ready',
+        aiCompletionMissingCount: completionMissingCount,
+        aiCompletionUpdatedAt: Date.now(),
+        aiCompletionCompletedAt: needsCompletion ? 0 : Date.now(),
+        aiCompletionError: needsCompletion ? 'LOCAL_AI_COMPLETION_REQUIRES_LOGIN' : ''
       }))
       finishSuccess()
       return null

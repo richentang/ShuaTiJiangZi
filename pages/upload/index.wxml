@@ -18,13 +18,15 @@
         <view class="doc-icon excel">X</view>
         <view class="doc-icon text">T</view>
       </view>
-      <view class="hero-desc">支持 Word、Excel、TXT、PDF 文件导入，每次都会先生成一个新的题库草稿。</view>
-      <view class="ai-row" catchtap="showAiComingSoon">
+      <view class="hero-desc">
+        {{aiImportEnabled ? '支持非严格模板文本，若无答案无解析 AI 自动生成答案和解析；当前仅支持可提取文字的文档。' : '支持 Word、Excel、TXT、PDF 文件导入，每次都会先生成一个新的题库草稿。'}}
+      </view>
+      <view class="ai-row" catchtap="onToggleAi">
         <view class="ai-label">
           <van-icon name="star-o" size="24rpx" color="#FFF8ED" />
-          <text>AI 模板导入优先</text>
+          <text>开启AI导入</text>
         </view>
-        <view class="ai-switch">
+        <view class="ai-switch {{aiImportEnabled ? 'active' : ''}}">
           <view class="switch-dot"></view>
         </view>
       </view>

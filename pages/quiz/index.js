@@ -48,6 +48,18 @@ function getQuestionType(question) {
   return question && question.type
 }
 
+function hasReferenceAnswer(question) {
+  if (!question) {
+    return false
+  }
+
+  if (Array.isArray(question.answer)) {
+    return question.answer.map(trim).filter(Boolean).length > 0
+  }
+
+  return !!trim(question.answer || question.answerText)
+}
+
 function getInitialAnswerState() {
   return {
     userAnswer: '',
@@ -311,6 +323,32 @@ function getNavMetrics() {
   }
 }
 
+function guardBankReadyForQuiz(bankId) {
+  const bank = storage.getBankById(bankId)
+
+  if (!bank) {
+    return true
+  }
+
+  if (bank.aiCompletionStatus === 'processing') {
+    wx.showToast({
+      title: 'AI正在补全答案和解析，请稍后再刷题',
+      icon: 'none'
+    })
+    return false
+  }
+
+  if (bank.aiCompletionStatus === 'failed') {
+    wx.showToast({
+      title: 'AI补全未完成，暂不能刷题',
+      icon: 'none'
+    })
+    return false
+  }
+
+  return true
+}
+
 Page({
   data: {
     themeMode: 'day',
@@ -353,6 +391,12 @@ Page({
 
     if (storage.isLoggedIn() && quizOptions.bankId) {
       bankCloudService.getQuestionsByBank(quizOptions.bankId).finally(function () {
+        if (!guardBankReadyForQuiz(quizOptions.bankId)) {
+          setTimeout(function () {
+            wx.navigateBack({ delta: 1 })
+          }, 800)
+          return
+        }
         this.initQuiz(quizOptions)
       }.bind(this))
       return
@@ -363,6 +407,13 @@ Page({
       bankCloudService.getQuestionByIds(ids).finally(function () {
         this.initQuiz(quizOptions)
       }.bind(this))
+      return
+    }
+
+    if (quizOptions.bankId && !guardBankReadyForQuiz(quizOptions.bankId)) {
+      setTimeout(function () {
+        wx.navigateBack({ delta: 1 })
+      }, 800)
       return
     }
 
@@ -577,6 +628,7 @@ Page({
       selectedOptions: state.selectedOptions.slice(),
       submitted: !!state.submitted,
       result: state.result || null,
+      currentQuestionHasAnswer: hasReferenceAnswer(question),
       generatingAnalysis: !!state.generatingAnalysis,
       favorite: storage.isFavorite(question.id),
       startedAt: state.startedAt,
@@ -599,6 +651,7 @@ Page({
       selectedOptions: nextState.selectedOptions.slice(),
       submitted: !!nextState.submitted,
       result: nextState.result || null,
+      currentQuestionHasAnswer: hasReferenceAnswer(question),
       generatingAnalysis: !!nextState.generatingAnalysis,
       currentQuestion: withOptionState(question, nextState),
       questionSheetItems: this.buildQuestionSheetItems(this.data.currentIndex)
@@ -896,7 +949,7 @@ Page({
     })
   },
 
-  generateAiAnalysis() {
+  generateAiAnalysisLegacy() {
     if (this.data.isReviewMode || this.data.generatingAnalysis) {
       return
     }
@@ -904,7 +957,12 @@ Page({
     const question = this.data.currentQuestion
     const result = this.data.result
 
-    if (!question || !this.data.submitted || !result || String(result.analysis || '').trim()) {
+    if (
+      !question ||
+      !this.data.submitted ||
+      !result ||
+      (String(result.analysis || '').trim() && hasReferenceAnswer(question))
+    ) {
       return
     }
 
@@ -965,6 +1023,7 @@ Page({
         questions: nextQuestions,
         currentQuestion: withOptionState(nextQuestion, this.getQuestionState(nextQuestion)),
         result: nextResult,
+        currentQuestionHasAnswer: hasReferenceAnswer(nextQuestion),
         generatingAnalysis: false,
         questionSheetItems: this.buildQuestionSheetItems(this.data.currentIndex)
       })
@@ -995,6 +1054,108 @@ Page({
     wx.navigateTo({
       url: '/pages/upload/index'
     })
+  },
+
+  generateAiAnalysis() {
+    if (this.data.isReviewMode || this.data.generatingAnalysis) {
+      return
+    }
+
+    const question = this.data.currentQuestion
+    const result = this.data.result
+
+    if (
+      !question ||
+      !this.data.submitted ||
+      !result ||
+      (String(result.analysis || '').trim() && hasReferenceAnswer(question))
+    ) {
+      return
+    }
+
+    this.applyCurrentState({
+      generatingAnalysis: true
+    })
+
+    bankCloudService.generateQuestionAnalyses({
+      bankName: this.data.bank ? this.data.bank.name : '',
+      questions: [question]
+    }).then(function (res) {
+      const generatedQuestion = res && Array.isArray(res.questions) ? res.questions[0] : null
+      const generatedAnalysis = String(generatedQuestion && generatedQuestion.analysis || '').trim()
+      const generatedHasAnswer = hasReferenceAnswer(generatedQuestion)
+
+      if (!generatedAnalysis && !generatedHasAnswer) {
+        wx.showToast({
+          title: '暂未生成答案或解析',
+          icon: 'none'
+        })
+        this.applyCurrentState({
+          generatingAnalysis: false
+        })
+        return
+      }
+
+      const nextQuestion = normalizeQuestionForQuiz(Object.assign({}, question, {
+        answer: generatedHasAnswer ? generatedQuestion.answer : question.answer,
+        answerText: generatedHasAnswer ? generatedQuestion.answerText : question.answerText,
+        blankCount: generatedQuestion && generatedQuestion.blankCount ? generatedQuestion.blankCount : question.blankCount,
+        analysis: generatedAnalysis || question.analysis,
+        analysisSource: generatedAnalysis ? 'ai' : question.analysisSource
+      }))
+      const currentState = this.getQuestionState(question)
+      const nextJudgedResult = questionUtil.judgeAnswer(nextQuestion, getAnswerPayload(nextQuestion, currentState))
+      const nextResult = Object.assign({}, result, {
+        canJudge: nextJudgedResult.canJudge,
+        isCorrect: nextJudgedResult.canJudge ? nextJudgedResult.isCorrect : result.isCorrect,
+        correctAnswer: nextJudgedResult.correctAnswer || result.correctAnswer || questionUtil.formatAnswerForDisplay(nextQuestion),
+        correctAnswerList: nextJudgedResult.correctAnswerList || result.correctAnswerList || [],
+        analysis: generatedAnalysis || result.analysis,
+        analysisSource: generatedAnalysis ? 'ai' : result.analysisSource
+      })
+      const nextQuestions = this.data.questions.slice()
+      nextQuestions[this.data.currentIndex] = nextQuestion
+
+      ensureQuestionStored(nextQuestion)
+      if (nextQuestion.bankId && nextQuestion.id) {
+        bankCloudService.updateQuestionAnalyses({
+          bankId: nextQuestion.bankId,
+          questions: [{
+            id: nextQuestion.id,
+            answer: nextQuestion.answer,
+            answerText: nextQuestion.answerText,
+            blankCount: nextQuestion.blankCount,
+            analysis: nextQuestion.analysis,
+            analysisSource: nextQuestion.analysisSource || 'ai'
+          }]
+        }).catch(function (syncError) {
+          console.warn('updateQuestionAnalyses failed', syncError)
+        })
+      }
+
+      this.saveQuestionState(question, {
+        result: nextResult,
+        generatingAnalysis: false
+      })
+      this.questionStateMap[nextQuestion.id] = this.questionStateMap[question.id]
+
+      this.setData({
+        questions: nextQuestions,
+        currentQuestion: withOptionState(nextQuestion, this.getQuestionState(nextQuestion)),
+        result: nextResult,
+        generatingAnalysis: false,
+        questionSheetItems: this.buildQuestionSheetItems(this.data.currentIndex)
+      })
+    }.bind(this)).catch(function (error) {
+      console.warn('generateAiAnalysis failed', error)
+      wx.showToast({
+        title: '生成失败，请稍后重试',
+        icon: 'none'
+      })
+      this.applyCurrentState({
+        generatingAnalysis: false
+      })
+    }.bind(this))
   }
 })
 

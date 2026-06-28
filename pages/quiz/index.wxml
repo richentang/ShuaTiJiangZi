@@ -109,13 +109,13 @@
         <view class="feedback-title">{{result.canJudge ? (result.isCorrect ? '正确' : '错误') : '参考答案'}}</view>
         <view class="feedback-answer">答案：{{result.correctAnswer || result.userAnswerText || userAnswer || '未作答'}}</view>
         <button
-          wx:if="{{!result.analysis}}"
+          wx:if="{{!result.analysis || !currentQuestionHasAnswer}}"
           class="analysis-generate-btn"
           loading="{{generatingAnalysis}}"
           disabled="{{generatingAnalysis}}"
           bindtap="generateAiAnalysis"
         >
-          {{generatingAnalysis ? '解析生成中...' : '生成AI解析'}}
+          {{generatingAnalysis ? 'AI生成中...' : (!currentQuestionHasAnswer ? '生成AI答案与解析' : '生成AI解析')}}
         </button>
         <view wx:if="{{result.analysisSource === 'ai'}}" class="analysis-ai-badge">AI生成</view>
         <view wx:if="{{result.analysis}}" class="feedback-analysis">{{result.analysis}}</view>

@@ -17,14 +17,59 @@ function toQuestionIdList(questions) {
     return {
       id: trim(item && item.id),
       analysis: trim(item && item.analysis),
-      analysisSource: trim(item && item.analysisSource) === 'ai' ? 'ai' : 'manual'
+      analysisSource: trim(item && item.analysisSource) === 'ai' ? 'ai' : 'manual',
+      answer: item ? item.answer : undefined,
+      answerText: trim(item && item.answerText),
+      blankCount: Number(item && item.blankCount) || 0
     }
   }).filter(function (item) {
-    return item.id && item.analysis
+    const hasAnswer = Array.isArray(item.answer)
+      ? item.answer.length > 0
+      : !!trim(item.answer)
+    return item.id && (item.analysis || hasAnswer || item.answerText)
   })
 }
 
-function toUserOwnedQuestionDoc(systemQuestion, openid, analysis, analysisSource, updatedAt) {
+function hasReferenceAnswer(question) {
+  if (!question) {
+    return false
+  }
+
+  if (Array.isArray(question.answer)) {
+    return question.answer.map(trim).filter(Boolean).length > 0
+  }
+
+  return !!trim(question.answer || question.answerText)
+}
+
+function buildQuestionPatch(current, item) {
+  const data = {
+    updatedAt: Date.now()
+  }
+
+  if (!trim(current && current.analysis) && item.analysis) {
+    data.analysis = item.analysis
+    data.analysisSource = item.analysisSource || 'ai'
+  }
+
+  if (!hasReferenceAnswer(current) && hasReferenceAnswer(item)) {
+    data.answer = item.answer
+    data.answerText = item.answerText || (Array.isArray(item.answer) ? item.answer.join('、') : trim(item.answer))
+    if (item.blankCount) {
+      data.blankCount = item.blankCount
+    }
+  }
+
+  return data
+}
+
+function hasPatchData(data) {
+  return Object.keys(data || {}).some(function (key) {
+    return key !== 'updatedAt'
+  })
+}
+
+function toUserOwnedQuestionDoc(systemQuestion, openid, item, updatedAt) {
   return {
     questionId: systemQuestion.questionId,
     bankId: systemQuestion.bankId,
@@ -32,10 +77,12 @@ function toUserOwnedQuestionDoc(systemQuestion, openid, analysis, analysisSource
     type: systemQuestion.type || 'single',
     typeLabel: systemQuestion.typeLabel || '',
     options: systemQuestion.options || [],
-    answer: systemQuestion.answer,
-    answerText: systemQuestion.answerText || '',
-    analysis: analysis,
-    analysisSource: analysisSource || 'ai',
+    answer: hasReferenceAnswer(systemQuestion) ? systemQuestion.answer : item.answer,
+    answerText: hasReferenceAnswer(systemQuestion)
+      ? (systemQuestion.answerText || '')
+      : (item.answerText || (Array.isArray(item.answer) ? item.answer.join('、') : trim(item.answer))),
+    analysis: systemQuestion.analysis || item.analysis || '',
+    analysisSource: systemQuestion.analysisSource || item.analysisSource || 'ai',
     difficulty: systemQuestion.difficulty || 'normal',
     tags: systemQuestion.tags || [],
     sort: systemQuestion.sort === undefined ? 0 : systemQuestion.sort,
@@ -45,7 +92,7 @@ function toUserOwnedQuestionDoc(systemQuestion, openid, analysis, analysisSource
     materialLabel: systemQuestion.materialLabel || '',
     materialTitle: systemQuestion.materialTitle || '',
     materialContent: systemQuestion.materialContent || '',
-    blankCount: Number(systemQuestion.blankCount) || 0,
+    blankCount: Number(systemQuestion.blankCount || item.blankCount) || 0,
     answerOrdered: !!systemQuestion.answerOrdered,
     caseSensitive: !!systemQuestion.caseSensitive
   }
@@ -105,16 +152,15 @@ exports.main = async function (event) {
     const systemCurrent = systemDocMap[item.id]
 
     if (current) {
-      if (trim(current.analysis)) {
+      const patch = buildQuestionPatch(current, item)
+      if (!hasPatchData(patch)) {
         return
       }
 
       await questionsCollection.doc(current._id).update({
-        data: {
-          analysis: item.analysis,
-          analysisSource: item.analysisSource || 'ai',
+        data: Object.assign({}, patch, {
           updatedAt: now
-        }
+        })
       })
 
       updatedCount += 1
@@ -129,8 +175,7 @@ exports.main = async function (event) {
       data: toUserOwnedQuestionDoc(
         systemCurrent,
         wxContext.OPENID,
-        item.analysis,
-        item.analysisSource || 'ai',
+        item,
         now
       )
     })

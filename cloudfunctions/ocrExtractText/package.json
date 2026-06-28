@@ -1,0 +1,9 @@
+{
+  "name": "ocrExtractText",
+  "version": "1.0.0",
+  "description": "Extract text from PDFs and images with Tencent Cloud OCR",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

@@ -113,11 +113,11 @@ function normalizeJudgeAnswer(value) {
     return ''
   }
 
-  if (['正确', '对', '√', 'true', 't', 'yes', 'y', '1'].indexOf(text) > -1) {
+  if (['正确', '对', '√', 'true', 't', 'yes', 'y', '1', 'v'].indexOf(text) > -1) {
     return '正确'
   }
 
-  if (['错误', '错', '×', 'false', 'f', 'no', 'n', '0'].indexOf(text) > -1) {
+  if (['错误', '错', '×', 'x', 'false', 'f', 'no', 'n', '0'].indexOf(text) > -1) {
     return '错误'
   }
 
@@ -383,7 +383,13 @@ function normalizeBank(rawBank) {
     description: trim(rawBank.description),
     createdAt: rawBank.createdAt || timestamp,
     updatedAt: timestamp,
-    questionCount: rawBank.questionCount || 0
+    questionCount: rawBank.questionCount || 0,
+    importMode: rawBank.importMode || '',
+    aiCompletionStatus: rawBank.aiCompletionStatus || '',
+    aiCompletionMissingCount: Number(rawBank.aiCompletionMissingCount) || 0,
+    aiCompletionUpdatedAt: rawBank.aiCompletionUpdatedAt || 0,
+    aiCompletionCompletedAt: rawBank.aiCompletionCompletedAt || 0,
+    aiCompletionError: rawBank.aiCompletionError || ''
   }
 }
 
@@ -408,6 +414,7 @@ function cleanQuestionTitle(line) {
 function normalizeSectionName(line) {
   return trim(line)
     .replace(/^[一二三四五六七八九十百千万0-9]+[\s、.．:：)）]*/, '')
+    .replace(/[（(][^()（）]*(?:每题|共)\s*\d+[^()（）]*[）)]/g, '')
     .replace(/[：:]+$/, '')
     .replace(/\s+/g, '')
 }
@@ -548,7 +555,7 @@ function splitInlineJudgeAnswer(title) {
   let nextTitle = trim(title)
   let answer = ''
 
-  const bracketMatch = nextTitle.match(/[（(]\s*(正确|错误|对|错|√|×|true|false|t|f)\s*[)）]\s*$/i)
+  const bracketMatch = nextTitle.match(/[（(]\s*(正确|错误|对|错|√|×|v|x|true|false|t|f)\s*[)）]\s*$/i)
   if (bracketMatch) {
     answer = normalizeJudgeAnswer(bracketMatch[1])
     nextTitle = trim(nextTitle.slice(0, nextTitle.length - bracketMatch[0].length))
@@ -560,12 +567,16 @@ function splitInlineJudgeAnswer(title) {
   }
 }
 
+function hasInlineJudgeAnswer(line) {
+  return !!splitInlineJudgeAnswer(cleanQuestionTitle(line)).answer
+}
+
 function splitInlineFillAnswers(title) {
   const placeholderMatches = trim(title).match(/[（(]\s*[)）]/g) || []
   const answers = []
   const nextTitle = trim(title).replace(/[（(]([^()（）]{1,80})[)）]/g, function (whole, inner) {
     const value = trim(inner)
-    if (!value) {
+    if (!value || /^(?:每题|共)\s*\d+|每题|共\d+|分/.test(value)) {
       return whole
     }
 
@@ -696,7 +707,7 @@ function buildQuestionFromBlock(block, index) {
 
   if (section && section.kind === 'choice') {
     const letters = extractOptionLetters(answerText || inlineAnswerText)
-    raw.type = letters.length > 1 ? QUESTION_TYPES.MULTIPLE : QUESTION_TYPES.SINGLE
+    raw.type = section.expectedType || (letters.length > 1 ? QUESTION_TYPES.MULTIPLE : QUESTION_TYPES.SINGLE)
     raw.answer = raw.type === QUESTION_TYPES.MULTIPLE ? letters : (letters[0] || '')
     raw.answerText = raw.type === QUESTION_TYPES.MULTIPLE ? letters.join('、') : (letters[0] || '')
   } else if (section && section.kind === 'judge') {
@@ -724,22 +735,38 @@ function isValidQuestion(question) {
   }
 
   if (question.type === QUESTION_TYPES.SINGLE) {
-    return question.options.length >= 2 && !!normalizeOptionAnswer(question.answer)
+    return question.options.length >= 2
   }
 
   if (question.type === QUESTION_TYPES.MULTIPLE) {
-    return question.options.length >= 2 && Array.isArray(question.answer) && question.answer.length >= 2
+    return question.options.length >= 2
   }
 
   if (question.type === QUESTION_TYPES.JUDGE) {
-    return !!normalizeJudgeAnswer(question.answer)
+    return true
   }
 
   if (question.type === QUESTION_TYPES.FILL) {
-    return Array.isArray(question.answer) ? question.answer.length > 0 : !!trim(question.answer)
+    return (Array.isArray(question.answer) ? question.answer.length > 0 : !!trim(question.answer)) || Number(question.blankCount || 0) > 0
   }
 
   return true
+}
+
+function isImportCandidateQuestion(question) {
+  if (isValidQuestion(question)) {
+    return true
+  }
+
+  if (!trim(question && question.title)) {
+    return false
+  }
+
+  if (question.type === QUESTION_TYPES.SINGLE || question.type === QUESTION_TYPES.MULTIPLE) {
+    return Array.isArray(question.options) && question.options.length >= 2
+  }
+
+  return false
 }
 
 function splitChoiceCompoundLine(line) {
@@ -845,6 +872,10 @@ function expandCompoundLine(line) {
     return []
   }
 
+  if (/^-{3,}$/.test(text)) {
+    return [text]
+  }
+
   if (resolveSection(text)) {
     return [text]
   }
@@ -899,6 +930,10 @@ function shouldStartQuestionWithoutNumber(section, line) {
     return false
   }
 
+  if (section.kind === 'judge') {
+    return hasInlineJudgeAnswer(line)
+  }
+
   return true
 }
 
@@ -946,6 +981,10 @@ function shouldAutoCloseQuestion(section, block, line) {
     }
 
     return block.inlineAnswers.length > 0 || block.answerLines.length > 0 || block.analysisLines.length > 0
+  }
+
+  if (section.kind === 'judge') {
+    return hasInlineJudgeAnswer(line) && (block.inlineAnswers.length > 0 || block.answerLines.length > 0)
   }
 
   return false
@@ -1095,6 +1134,7 @@ function fallbackParseLooseQuestions(text) {
 
 function normalizeTemplateSectionName(line) {
   return trim(line)
+    .replace(/^#{1,6}\s*/, '')
     .replace(/^[一二三四五六七八九十0-9]+[.、]\s*/, '')
     .replace(/[（(][^()（）]*[）)]/g, '')
     .replace(/\s+/g, '')
@@ -1108,7 +1148,11 @@ function resolveTemplateSection(line) {
   }
 
   if (text === '选择题' || text === '单选题' || text === '多选题') {
-    return { kind: 'choice', label: '选择题' }
+    return {
+      kind: 'choice',
+      label: '选择题',
+      expectedType: text === '多选题' ? QUESTION_TYPES.MULTIPLE : (text === '单选题' ? QUESTION_TYPES.SINGLE : '')
+    }
   }
 
   if (text === '判断题') {
@@ -1132,7 +1176,11 @@ function resolveTemplateSection(line) {
   }
 
   if (hasSectionKeyword(line, ['单选题', '多选题', '选择题'])) {
-    return { kind: 'choice', label: '选择题' }
+    return {
+      kind: 'choice',
+      label: '选择题',
+      expectedType: hasSectionKeyword(line, ['多选题']) ? QUESTION_TYPES.MULTIPLE : (hasSectionKeyword(line, ['单选题']) ? QUESTION_TYPES.SINGLE : '')
+    }
   }
 
   if (hasSectionKeyword(line, ['判断题'])) {
@@ -1189,6 +1237,252 @@ function buildQuestionFromTemplateBlock(block, index) {
   })
 }
 
+function isAnswerSectionTitle(line) {
+  const text = normalizeTemplateSectionName(line)
+  return text === '答案' || text === '参考答案'
+}
+
+function parseAnswerIndexLine(line) {
+  const match = trim(line).match(/^(\d+)\s*[.．、:：)）]\s*([A-Ha-h]{1,8}|正确|错误|对|错|√|×|V|X)\s*$/i)
+
+  if (!match) {
+    return null
+  }
+
+  return {
+    index: Number(match[1]) - 1,
+    answer: match[2]
+  }
+}
+
+function applyAnswerMapToQuestions(questions, answerMap) {
+  if (!answerMap || !Object.keys(answerMap).length) {
+    return questions
+  }
+
+  return questions.map(function (question, index) {
+    const rawAnswer = answerMap[index]
+    if (!rawAnswer) {
+      return question
+    }
+
+    if (question.type === QUESTION_TYPES.SINGLE) {
+      const letters = extractOptionLetters(rawAnswer)
+      if (!letters.length) {
+        return question
+      }
+
+      return normalizeQuestion(Object.assign({}, question, {
+        answer: letters[0],
+        answerText: letters[0]
+      }), question.bankId || '', index)
+    }
+
+    if (question.type === QUESTION_TYPES.MULTIPLE) {
+      const letters = extractOptionLetters(rawAnswer)
+      if (!letters.length) {
+        return question
+      }
+
+      return normalizeQuestion(Object.assign({}, question, {
+        answer: letters,
+        answerText: letters.join('、')
+      }), question.bankId || '', index)
+    }
+
+    if (question.type === QUESTION_TYPES.JUDGE) {
+      const answer = normalizeJudgeAnswer(rawAnswer)
+      if (!answer) {
+        return question
+      }
+
+      return normalizeQuestion(Object.assign({}, question, {
+        answer: answer,
+        answerText: answer
+      }), question.bankId || '', index)
+    }
+
+    return normalizeQuestion(Object.assign({}, question, {
+      answer: rawAnswer,
+      answerText: rawAnswer
+    }), question.bankId || '', index)
+  })
+}
+
+function parseMarkdownAnswerSheetQuestionText(text, options) {
+  const config = options || {}
+  const lines = tokenizeLines(text)
+  const questions = []
+  const answerMap = {}
+  let currentSection = null
+  let currentQuestion = null
+  let bankName = config.bankName || '导入题库'
+  let inAnswerSection = false
+  let currentPartStartIndex = 0
+  let answerSectionBaseIndex = 0
+
+  function pushCurrentQuestion() {
+    if (!currentQuestion) {
+      return
+    }
+
+    const question = buildQuestionFromTemplateBlock(currentQuestion, questions.length)
+    if (isImportCandidateQuestion(question)) {
+      questions.push(question)
+    }
+    currentQuestion = null
+  }
+
+  function processQuestionLine(line, lineIndex) {
+    const section = resolveTemplateSection(line)
+    if (section) {
+      pushCurrentQuestion()
+      currentSection = section
+      if (!questions.length && (!config.bankName || config.bankName === '导入题库') && lineIndex === 0) {
+        bankName = line
+      }
+      return
+    }
+
+    if (!currentSection) {
+      if (!questions.length && !isQuestionLine(line) && !isTemplateNoteLine(line)) {
+        bankName = line
+      }
+      return
+    }
+
+    if (isQuestionLine(line)) {
+      pushCurrentQuestion()
+      currentQuestion = createQuestionBlock(currentSection, line)
+      return
+    }
+
+    if (!currentQuestion) {
+      return
+    }
+
+    const optionInfo = parseOptionWithAnswer(line)
+    if (optionInfo) {
+      currentQuestion.options.push(optionInfo.option)
+      if (optionInfo.answer) {
+        currentQuestion.answerLines = [optionInfo.answer]
+      }
+      return
+    }
+
+    const answer = parseMetaLine(line, ANSWER_KEYS)
+    if (answer !== null) {
+      currentQuestion.answerLines = answer ? [answer] : []
+      return
+    }
+
+    const analysis = parseMetaLine(line, ANALYSIS_KEYS)
+    if (analysis !== null) {
+      currentQuestion.analysisLines = analysis ? [analysis] : []
+      return
+    }
+
+    if (currentSection.kind === 'choice' && appendToLastOption(currentQuestion, line)) {
+      return
+    }
+
+    currentQuestion.titleLines.push(line)
+  }
+
+  lines.forEach(function (line, lineIndex) {
+    if (!line) {
+      return
+    }
+
+    if (/^-{3,}$/.test(line)) {
+      pushCurrentQuestion()
+      currentSection = null
+      currentQuestion = null
+      return
+    }
+
+    if (isAnswerSectionTitle(line)) {
+      pushCurrentQuestion()
+      inAnswerSection = true
+      answerSectionBaseIndex = currentPartStartIndex
+      currentSection = null
+      currentQuestion = null
+      return
+    }
+
+    if (inAnswerSection) {
+      const answerItem = parseAnswerIndexLine(line)
+      if (answerItem) {
+        answerMap[answerSectionBaseIndex + answerItem.index] = answerItem.answer
+        return
+      }
+
+      if (resolveTemplateSection(line)) {
+        return
+      }
+
+      inAnswerSection = false
+      currentPartStartIndex = questions.length
+    }
+
+    processQuestionLine(line, lineIndex)
+  })
+
+  pushCurrentQuestion()
+
+  const finalQuestions = applyAnswerMapToQuestions(questions, answerMap).filter(isValidQuestion)
+
+  return {
+    bank: normalizeBank({
+      name: bankName,
+      description: ''
+    }),
+    questions: finalQuestions
+  }
+}
+
+function hasMarkdownAnswerSheet(text) {
+  const lines = tokenizeLines(text)
+  let inAnswerSection = false
+  let answerItemCount = 0
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]
+    if (!line) {
+      continue
+    }
+
+    if (isAnswerSectionTitle(line)) {
+      inAnswerSection = true
+      answerItemCount = 0
+      continue
+    }
+
+    if (!inAnswerSection) {
+      continue
+    }
+
+    if (parseAnswerIndexLine(line)) {
+      answerItemCount += 1
+      if (answerItemCount >= 2) {
+        return true
+      }
+      continue
+    }
+
+    if (resolveTemplateSection(line)) {
+      continue
+    }
+
+    if (isQuestionLine(line)) {
+      inAnswerSection = false
+      answerItemCount = 0
+    }
+  }
+
+  return false
+}
+
 function parseTemplateQuestionText(text, options) {
   const config = options || {}
   const lines = tokenizeLines(text)
@@ -1197,6 +1491,10 @@ function parseTemplateQuestionText(text, options) {
   let currentQuestion = null
   let readingMaterialLines = []
   let bankName = config.bankName || '导入题库'
+  let inAnswerSection = false
+  let currentPartStartIndex = 0
+  let answerSectionBaseIndex = 0
+  const answerMap = {}
 
   function pushCurrentQuestion() {
     if (!currentQuestion) {
@@ -1204,7 +1502,7 @@ function parseTemplateQuestionText(text, options) {
     }
 
     const question = buildQuestionFromTemplateBlock(currentQuestion, questions.length)
-    if (isValidQuestion(question)) {
+    if (isImportCandidateQuestion(question)) {
       questions.push(question)
     }
     currentQuestion = null
@@ -1213,6 +1511,35 @@ function parseTemplateQuestionText(text, options) {
   lines.forEach(function (line, lineIndex) {
     if (!line) {
       return
+    }
+
+    if (/^-{3,}$/.test(line)) {
+      pushCurrentQuestion()
+      currentSection = null
+      currentQuestion = null
+      readingMaterialLines = []
+      return
+    }
+
+    if (isAnswerSectionTitle(line)) {
+      pushCurrentQuestion()
+      inAnswerSection = true
+      answerSectionBaseIndex = currentPartStartIndex
+      currentSection = null
+      currentQuestion = null
+      readingMaterialLines = []
+      return
+    }
+
+    if (inAnswerSection) {
+      const answerItem = parseAnswerIndexLine(line)
+      if (answerItem) {
+        answerMap[answerSectionBaseIndex + answerItem.index] = answerItem.answer
+        return
+      }
+
+      inAnswerSection = false
+      currentPartStartIndex = questions.length
     }
 
     const section = resolveTemplateSection(line)
@@ -1330,12 +1657,22 @@ function parseTemplateQuestionText(text, options) {
       name: bankName,
       description: ''
     }),
-    questions: questions
+    questions: applyAnswerMapToQuestions(questions, answerMap).filter(isValidQuestion)
   }
 }
 
 function parseQuestionText(text, options) {
   const config = options || {}
+
+  if (hasMarkdownAnswerSheet(text)) {
+    const markdownAnswerSheetResult = parseMarkdownAnswerSheetQuestionText(text, config)
+
+    if (markdownAnswerSheetResult.questions.length) {
+      markdownAnswerSheetResult.bank.questionCount = markdownAnswerSheetResult.questions.length
+      return markdownAnswerSheetResult
+    }
+  }
+
   const templateResult = parseTemplateQuestionText(text, config)
 
   if (templateResult.questions.length) {

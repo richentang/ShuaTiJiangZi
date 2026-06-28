@@ -205,17 +205,28 @@
   border: 2rpx solid rgba(255, 248, 237, 0.28);
   border-radius: 999rpx;
   background: rgba(255, 255, 255, 0.28);
+  transition: all 0.2s ease;
+}
+
+.ai-switch.active {
+  background: rgba(86, 255, 190, 0.35);
+  border-color: rgba(220, 255, 240, 0.5);
 }
 
 .switch-dot {
   position: absolute;
-  right: 4rpx;
+  left: 4rpx;
   top: 4rpx;
   width: 34rpx;
   height: 34rpx;
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 2rpx 8rpx rgba(44, 12, 14, 0.18);
+  transition: transform 0.2s ease;
+}
+
+.ai-switch.active .switch-dot {
+  transform: translateX(34rpx);
 }
 
 .template-grid {

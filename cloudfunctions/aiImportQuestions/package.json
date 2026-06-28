@@ -1,0 +1,9 @@
+{
+  "name": "aiImportQuestions",
+  "version": "1.0.0",
+  "description": "AI structured import for question banks",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

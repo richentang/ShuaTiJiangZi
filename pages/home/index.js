@@ -1,6 +1,8 @@
 const storage = require('../../utils/storage')
 const personalDataService = require('../../services/personalDataService')
 const bankCloudService = require('../../services/bankCloudService')
+const aiCompletionNotifier = require('../../utils/aiCompletionNotifier')
+const aiCompletionPoller = require('../../utils/aiCompletionPoller')
 
 function startOfDay(date) {
   const target = new Date(date)
@@ -123,25 +125,40 @@ Page({
       themeMode: themeMode
     })
     if (storage.isLoggedIn()) {
+      const processingSnapshot = aiCompletionNotifier.snapshotProcessingBankIds()
       Promise.allSettled([
         personalDataService.syncAll(),
         bankCloudService.getBanks()
       ]).finally(function () {
         this.loadHomeData()
+        aiCompletionNotifier.notifyReadyBanks(processingSnapshot)
+        this.startAiCompletionPoller()
       }.bind(this))
       return
     }
 
     this.loadHomeData()
+    this.startAiCompletionPoller()
+  },
+
+  onHide() {
+    this.stopAiCompletionPoller()
+  },
+
+  onUnload() {
+    this.stopAiCompletionPoller()
   },
 
   onPullDownRefresh() {
     if (storage.isLoggedIn()) {
+      const processingSnapshot = aiCompletionNotifier.snapshotProcessingBankIds()
       Promise.allSettled([
         personalDataService.syncAll(),
         bankCloudService.getBanks()
       ]).finally(function () {
         this.loadHomeData()
+        aiCompletionNotifier.notifyReadyBanks(processingSnapshot)
+        this.startAiCompletionPoller()
         wx.stopPullDownRefresh()
       }.bind(this))
       return
@@ -166,6 +183,7 @@ Page({
         id: repairedBank.id,
         name: repairedBank.name,
         sourceType: repairedBank.sourceType || 'user',
+        aiCompletionStatus: repairedBank.aiCompletionStatus || '',
         count: getBankCount(bank, questions)
       }
     })
@@ -183,6 +201,7 @@ Page({
         id: repairedBank.id,
         name: repairedBank.name,
         sourceType: repairedBank.sourceType || 'user',
+        aiCompletionStatus: repairedBank.aiCompletionStatus || '',
         count: getBankCount(bank, questions)
       }
     }).filter(Boolean)
@@ -215,6 +234,22 @@ Page({
         todayMinutes: sumTodayMinutes(records)
       }
     })
+  },
+
+  startAiCompletionPoller() {
+    if (!this.aiCompletionPoller) {
+      this.aiCompletionPoller = aiCompletionPoller.createPoller(function () {
+        this.loadHomeData()
+      }.bind(this))
+    }
+
+    this.aiCompletionPoller.start()
+  },
+
+  stopAiCompletionPoller() {
+    if (this.aiCompletionPoller) {
+      this.aiCompletionPoller.stop()
+    }
   },
 
   goUpload() {
@@ -363,14 +398,34 @@ Page({
 
   startPractice(event) {
     const bankId = event && event.currentTarget && event.currentTarget.dataset.id
+    const targetBankId = bankId || (this.data.recentBank && this.data.recentBank.id)
+    const bank = (storage.getBanks() || []).find(function (item) {
+      return item.id === targetBankId
+    })
 
     if (!this.data.hasBank) {
       this.goUpload()
       return
     }
 
+    if (bank && bank.aiCompletionStatus === 'processing') {
+      wx.showToast({
+        title: 'AI正在补全答案和解析，请稍后再刷题',
+        icon: 'none'
+      })
+      return
+    }
+
+    if (bank && bank.aiCompletionStatus === 'failed') {
+      wx.showToast({
+        title: 'AI补全未完成，暂不能刷题',
+        icon: 'none'
+      })
+      return
+    }
+
     wx.navigateTo({
-      url: '/pages/quiz/index?bankId=' + (bankId || this.data.recentBank.id)
+      url: '/pages/quiz/index?bankId=' + targetBankId
     })
   }
 })
