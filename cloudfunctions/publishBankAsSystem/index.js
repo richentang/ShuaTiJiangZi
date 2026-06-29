@@ -36,6 +36,8 @@ exports.main = async function (event) {
   const wxContext = cloud.getWXContext()
   const bankId = event && event.bankId ? String(event.bankId) : ''
   const creatorMode = event && event.keepCreatorOpenId ? 'keep' : 'system'
+  const category = event && event.category ? String(event.category).trim() : ''
+  const categoryName = event && event.categoryName ? String(event.categoryName).trim() : ''
   const now = Date.now()
 
   if (!bankId) {
@@ -61,6 +63,8 @@ exports.main = async function (event) {
       creatorOpenId: creatorMode === 'keep'
         ? (bankDoc.creatorOpenId || wxContext.OPENID)
         : 'system',
+      category: category,
+      categoryName: categoryName,
       updatedAt: now
     }
   })
@@ -80,6 +84,8 @@ exports.main = async function (event) {
     updatedQuestionCount: questionDocs.length,
     sourceType: 'system',
     ownerOpenId: 'system',
+    category: category,
+    categoryName: categoryName,
     creatorOpenId: creatorMode === 'keep'
       ? (bankDoc.creatorOpenId || wxContext.OPENID)
       : 'system'

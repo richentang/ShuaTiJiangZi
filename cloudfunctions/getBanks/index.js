@@ -25,6 +25,8 @@ exports.main = async function () {
       ownerOpenId: item.ownerOpenId || wxContext.OPENID,
       creatorOpenId: item.creatorOpenId || wxContext.OPENID,
       sourceType: item.sourceType || 'user',
+      category: item.category || '',
+      categoryName: item.categoryName || '',
       importMode: item.importMode || '',
       aiCompletionStatus: item.aiCompletionStatus || '',
       aiCompletionMissingCount: Number(item.aiCompletionMissingCount) || 0,

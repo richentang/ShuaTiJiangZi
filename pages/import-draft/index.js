@@ -67,6 +67,21 @@ function splitFillAnswers(answer) {
     .filter(Boolean)
 }
 
+function buildJudgeEditorOptions(answerList) {
+  const selectedAnswers = Array.isArray(answerList) ? answerList : [answerList]
+  return [{
+    id: storage.createId('option'),
+    key: 'A',
+    text: '正确',
+    checked: selectedAnswers.indexOf('A') > -1 || selectedAnswers.indexOf('正确') > -1
+  }, {
+    id: storage.createId('option'),
+    key: 'B',
+    text: '错误',
+    checked: selectedAnswers.indexOf('B') > -1 || selectedAnswers.indexOf('错误') > -1
+  }]
+}
+
 function buildTabs(questions) {
   const tabs = [{
     key: 'all',
@@ -103,20 +118,33 @@ function getFilteredQuestions(questions, tabKey) {
 
 function createChoiceEditor(question) {
   const answerList = Array.isArray(question.answer) ? question.answer : [question.answer]
-  const optionSource = (question.optionList && question.optionList.length ? question.optionList : [{
-    key: 'A',
-    text: '选项一'
-  }, {
-    key: 'B',
-    text: '选项二'
-  }]).map(function (item, index) {
-    return {
-      id: storage.createId('option'),
-      key: item.key || String.fromCharCode(65 + index),
-      text: item.text || '',
-      checked: answerList.indexOf(item.key || String.fromCharCode(65 + index)) > -1
-    }
-  })
+  const optionSource = question.type === questionUtil.QUESTION_TYPES.JUDGE
+    ? buildJudgeEditorOptions(answerList)
+    : (question.optionList && question.optionList.length ? question.optionList : [{
+      key: 'A',
+      text: '选项一'
+    }, {
+      key: 'B',
+      text: '选项二'
+    }]).map(function (item, index) {
+      return {
+        id: storage.createId('option'),
+        key: item.key || String.fromCharCode(65 + index),
+        text: item.text || '',
+        checked: answerList.indexOf(item.key || String.fromCharCode(65 + index)) > -1
+      }
+    })
+
+  const normalizedOptionSource = question.type === questionUtil.QUESTION_TYPES.JUDGE
+    ? optionSource
+    : optionSource.map(function (item) {
+      return {
+        id: item.id,
+        key: item.key,
+        text: item.text,
+        checked: item.checked
+      }
+    })
 
   return {
     id: question.id,
@@ -126,7 +154,7 @@ function createChoiceEditor(question) {
     }),
     typeText: getTypeOption(question.type).label,
     title: question.title,
-    options: optionSource,
+    options: normalizedOptionSource,
     answerItems: [],
     answerText: question.answerText || '',
     answerOrdered: !!question.answerOrdered,
@@ -567,18 +595,18 @@ Page({
       options: option.value === questionUtil.QUESTION_TYPES.FILL || option.value === questionUtil.QUESTION_TYPES.ESSAY
         ? []
         : (option.value === questionUtil.QUESTION_TYPES.JUDGE
-          ? []
+          ? ['A. 正确', 'B. 错误']
           : (currentChoiceOptions.length ? currentChoiceOptions : ['A. 选项一', 'B. 选项二', 'C. 选项三', 'D. 选项四'])),
       answer: option.value === questionUtil.QUESTION_TYPES.FILL
         ? ['答案']
         : (option.value === questionUtil.QUESTION_TYPES.ESSAY
           ? current.answerText
-          : (option.value === questionUtil.QUESTION_TYPES.JUDGE ? '正确' : 'A')),
+          : 'A'),
       answerText: option.value === questionUtil.QUESTION_TYPES.FILL
         ? '答案'
         : (option.value === questionUtil.QUESTION_TYPES.ESSAY
           ? current.answerText
-          : (option.value === questionUtil.QUESTION_TYPES.JUDGE ? '正确' : 'A')),
+          : 'A'),
       analysis: current.analysis,
       materialLabel: current.materialLabel,
       materialTitle: current.materialTitle,

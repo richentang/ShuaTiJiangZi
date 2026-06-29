@@ -209,8 +209,8 @@
 }
 
 .ai-switch.active {
-  background: rgba(86, 255, 190, 0.35);
-  border-color: rgba(220, 255, 240, 0.5);
+  background: rgba(72, 151, 255, 0.42);
+  border-color: rgba(198, 225, 255, 0.68);
 }
 
 .switch-dot {

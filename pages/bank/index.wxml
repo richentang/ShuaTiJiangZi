@@ -46,7 +46,7 @@
             wx:key="name"
             class="category-card category-{{item.theme}}"
             data-name="{{item.name}}"
-            data-keyword="{{item.keyword}}"
+            data-category="{{item.category}}"
             bindtap="tapCategory"
           >
             <view class="category-year">2025版</view>
@@ -59,7 +59,7 @@
               <view class="puppet-arm puppet-arm-right"></view>
             </view>
             <view class="category-action-wrap">
-              <button class="category-action" data-keyword="{{item.keyword}}" catchtap="tapCategory">立即开始</button>
+              <button class="category-action" data-category="{{item.category}}" catchtap="tapCategory">立即开始</button>
             </view>
           </view>
         </view>
@@ -68,7 +68,7 @@
 
     <view class="section-block bank-list-block">
       <view class="section-head bank-list-head">
-        <view class="section-title bank-list-title">{{activeTab === 'mine' ? '我的题库' : '热门题库'}}</view>
+        <view class="section-title bank-list-title">{{activeTab === 'mine' ? '我的题库' : '题库列表'}}</view>
       </view>
 
       <view wx:if="{{visibleBanks.length == 0}}" class="empty-panel">
@@ -99,6 +99,10 @@
               <view class="learn-status">{{item.questionCount > 0 ? '可供学习' : '等待题目'}}</view>
             </view>
 
+            <view wx:if="{{item.aiCompletionText}}" class="bank-card-meta">
+              <view class="update-pill">{{item.aiCompletionText}}</view>
+            </view>
+
             <view class="bank-actions">
               <button class="list-action list-action-ghost" data-id="{{item.id}}" data-count="{{item.questionCount}}" bindtap="startRecite">
                 <van-icon name="notes-o" size="28rpx" color="#8B1E22" />
@@ -127,6 +131,10 @@
           <view class="bank-card-meta">
             <view class="update-pill">更新 {{item.updatedText || '--'}}</view>
             <view class="learn-status">{{item.questionCount > 0 ? '可供学习' : '等待题目'}}</view>
+          </view>
+
+          <view wx:if="{{item.aiCompletionText}}" class="bank-card-meta">
+            <view class="update-pill">{{item.aiCompletionText}}</view>
           </view>
 
           <view class="bank-actions">

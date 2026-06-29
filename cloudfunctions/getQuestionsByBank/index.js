@@ -89,6 +89,8 @@ exports.main = async function (event) {
       sourceType: item.sourceType || 'user',
       ownerOpenId: item.ownerOpenId,
       creatorOpenId: item.creatorOpenId,
+      category: item.category || '',
+      categoryName: item.categoryName || '',
       importMode: item.importMode || '',
       aiCompletionStatus: item.aiCompletionStatus || '',
       aiCompletionMissingCount: Number(item.aiCompletionMissingCount) || 0,

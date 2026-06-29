@@ -54,11 +54,14 @@
             wx:for="{{currentQuestion.optionList}}"
             wx:key="key"
             wx:for-item="option"
+            wx:for-index="optionIndex"
             class="option-item {{option.selected ? 'selected' : ''}} {{option.correct ? 'correct' : ''}} {{option.wrong ? 'wrong' : ''}}"
             data-value="{{option.key}}"
             bindtap="selectOption"
           >
-            <view class="option-key {{option.correct ? 'correct' : ''}} {{option.wrong ? 'wrong' : ''}} {{option.selected && !option.correct && !option.wrong ? 'selected' : ''}}">{{option.key}}</view>
+            <view class="option-key {{option.correct ? 'correct' : ''}} {{option.wrong ? 'wrong' : ''}} {{option.selected && !option.correct && !option.wrong ? 'selected' : ''}}">
+              {{(option.text === '正确' || option.text === '错误' || option.key === '正确' || option.key === '错误') ? (optionIndex === 0 ? 'A' : 'B') : (option.displayKey || option.key)}}
+            </view>
             <view class="option-text">{{option.text}}</view>
             <van-icon wx:if="{{option.correct}}" name="checked" size="30rpx" color="#2E7D32" />
             <van-icon wx:if="{{option.wrong}}" name="cross" size="30rpx" color="#BA1A1A" />
@@ -70,12 +73,13 @@
             wx:for="{{currentQuestion.optionList}}"
             wx:key="key"
             wx:for-item="option"
+            wx:for-index="optionIndex"
             class="option-item {{option.selected ? 'selected' : ''}} {{option.correct ? 'correct' : ''}} {{option.wrong ? 'wrong' : ''}}"
             data-value="{{option.key}}"
             bindtap="selectOption"
           >
             <view class="option-key {{option.correct ? 'correct' : ''}} {{option.wrong ? 'wrong' : ''}} {{option.selected && !option.correct && !option.wrong ? 'selected' : ''}}">
-              {{option.key == '正确' ? 'A' : 'B'}}
+              {{optionIndex === 0 ? 'A' : 'B'}}
             </view>
             <view class="option-text">{{option.text}}</view>
             <van-icon wx:if="{{option.correct}}" name="checked" size="30rpx" color="#2E7D32" />

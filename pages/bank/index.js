@@ -3,6 +3,29 @@ const bankCloudService = require('../../services/bankCloudService')
 const aiCompletionNotifier = require('../../utils/aiCompletionNotifier')
 const aiCompletionPoller = require('../../utils/aiCompletionPoller')
 
+const CATEGORY_PRESETS = {
+  hot: {
+    label: '热门',
+    keywords: ['热门', '推荐', '高频', '精选']
+  },
+  software: {
+    label: '软件工程',
+    keywords: ['软件工程', 'software']
+  },
+  cs: {
+    label: '计算机科学',
+    keywords: ['计算机科学', '计算机', 'cs']
+  },
+  ai: {
+    label: '人工智能',
+    keywords: ['人工智能', 'ai']
+  },
+  ee: {
+    label: '电子信息',
+    keywords: ['电子信息', '通信', '硬件', '嵌入式', 'ee']
+  }
+}
+
 function formatDate(timestamp) {
   if (!timestamp) {
     return ''
@@ -18,6 +41,48 @@ function normalizeText(value) {
   return String(value || '').trim().toLowerCase()
 }
 
+function matchesCategoryKeyword(bank, category) {
+  const preset = CATEGORY_PRESETS[category]
+
+  if (!preset || !preset.keywords || !preset.keywords.length) {
+    return false
+  }
+
+  const name = normalizeText(bank && bank.name)
+  const description = normalizeText(bank && bank.description)
+
+  return preset.keywords.some(function (keyword) {
+    const text = normalizeText(keyword)
+    return !!text && (name.includes(text) || description.includes(text))
+  })
+}
+
+function inferCategory(bank) {
+  const directCategory = normalizeText(bank && bank.category)
+
+  if (directCategory) {
+    return directCategory
+  }
+
+  return Object.keys(CATEGORY_PRESETS).find(function (key) {
+    return key !== 'hot' && matchesCategoryKeyword(bank, key)
+  }) || ''
+}
+
+function isHotBank(bank) {
+  const category = inferCategory(bank)
+
+  if (category === 'hot') {
+    return true
+  }
+
+  if (!category && bank && bank.sourceType === 'system') {
+    return true
+  }
+
+  return matchesCategoryKeyword(bank, 'hot')
+}
+
 function buildBanksWithQuestionCount(banks, questions) {
   return (banks || []).map(function (bank) {
     const repairedBank = storage.repairStoredData(bank)
@@ -26,9 +91,12 @@ function buildBanksWithQuestionCount(banks, questions) {
       : questions.filter(function (question) {
         return question.bankId === bank.id
       }).length
+    const category = repairedBank.category || inferCategory(repairedBank)
 
     return Object.assign({}, repairedBank, {
       questionCount: questionCount,
+      category: category,
+      categoryName: repairedBank.categoryName || (CATEGORY_PRESETS[category] ? CATEGORY_PRESETS[category].label : ''),
       aiCompletionStatus: repairedBank.aiCompletionStatus || '',
       aiCompletionText: repairedBank.aiCompletionStatus === 'processing'
         ? 'AI 正在补全答案与解析'
@@ -60,18 +128,18 @@ Page({
     searchKeyword: '',
     activeTab: 'hot',
     topTabs: [
-      { key: 'hot', label: '热门' },
+      { key: 'hot', label: '热门', category: 'hot' },
       { key: 'mine', label: '我的题库' },
-      { key: 'software', label: '软件工程', keyword: '软件工程' },
-      { key: 'cs', label: '计算机科学', keyword: '计算机' },
-      { key: 'ai', label: '人工智能', keyword: '人工智能' },
-      { key: 'ee', label: '电子信息', keyword: '电子信息' }
+      { key: 'software', label: '软件工程', category: 'software' },
+      { key: 'cs', label: '计算机科学', category: 'cs' },
+      { key: 'ai', label: '人工智能', category: 'ai' },
+      { key: 'ee', label: '电子信息', category: 'ee' }
     ],
     hotCategories: [
-      { name: '软件工程', theme: 'paper', keyword: '软件工程' },
-      { name: '计算机科学', theme: 'gold', keyword: '计算机' },
-      { name: '人工智能', theme: 'paper', keyword: '人工智能' },
-      { name: '电子信息', theme: 'gold', keyword: '电子信息' }
+      { name: '软件工程', theme: 'paper', category: 'software' },
+      { name: '计算机科学', theme: 'gold', category: 'cs' },
+      { name: '人工智能', theme: 'paper', category: 'ai' },
+      { name: '电子信息', theme: 'gold', category: 'ee' }
     ]
   },
 
@@ -180,18 +248,18 @@ Page({
 
     if (activeTab === 'hot') {
       return allBanks.filter(function (bank) {
-        return bank.sourceType === 'system'
+        return bank.sourceType === 'system' && isHotBank(bank)
       })
     }
 
     const tab = this.data.topTabs.find(function (item) {
       return item.key === activeTab
     })
-    const keyword = tab && tab.keyword ? tab.keyword : ''
+    const category = tab && tab.category ? tab.category : ''
 
-    return filterBanksByKeyword(allBanks.filter(function (bank) {
-      return bank.sourceType === 'system'
-    }), keyword)
+    return allBanks.filter(function (bank) {
+      return bank.sourceType === 'system' && inferCategory(bank) === category
+    })
   },
 
   applyFilters() {
@@ -236,11 +304,11 @@ Page({
   },
 
   tapCategory(event) {
-    const keyword = event.currentTarget.dataset.keyword || event.currentTarget.dataset.name
+    const category = event.currentTarget.dataset.category || ''
 
     this.setData({
-      activeTab: 'hot',
-      searchKeyword: keyword
+      activeTab: category || 'hot',
+      searchKeyword: ''
     })
     this.applyFilters()
   },
@@ -259,7 +327,7 @@ Page({
 
     if (bank.aiCompletionStatus === 'processing') {
       wx.showToast({
-        title: 'AI正在补全答案和解析，请稍后再刷题',
+        title: 'AI 正在补全答案和解析，请稍后再刷题',
         icon: 'none'
       })
       return false
@@ -267,7 +335,7 @@ Page({
 
     if (bank.aiCompletionStatus === 'failed') {
       wx.showToast({
-        title: 'AI补全未完成，暂不能刷题',
+        title: 'AI 补全未完成，暂时不能刷题',
         icon: 'none'
       })
       return false
@@ -283,7 +351,7 @@ Page({
 
     if (!questionCount) {
       wx.showToast({
-        title: '该题库暂无题目',
+        title: '该题库暂时无题目',
         icon: 'none'
       })
       return
@@ -305,7 +373,7 @@ Page({
 
     if (!questionCount) {
       wx.showToast({
-        title: '该题库暂无题目',
+        title: '该题库暂时无题目',
         icon: 'none'
       })
       return

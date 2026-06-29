@@ -24,6 +24,8 @@ exports.main = async function () {
         sourceType: item.sourceType || 'system',
         ownerOpenId: item.ownerOpenId || 'system',
         creatorOpenId: item.creatorOpenId || 'system',
+        category: item.category || '',
+        categoryName: item.categoryName || '',
         importMode: item.importMode || '',
         aiCompletionStatus: item.aiCompletionStatus || '',
         aiCompletionMissingCount: Number(item.aiCompletionMissingCount) || 0,

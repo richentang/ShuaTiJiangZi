@@ -1,0 +1,9 @@
+{
+  "name": "adminBulkPublishSystemBanks",
+  "version": "1.0.0",
+  "description": "Admin bulk publish banks as system banks",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

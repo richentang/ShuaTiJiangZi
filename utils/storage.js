@@ -187,6 +187,8 @@ function upsertBank(bank) {
     createdAt: bank.createdAt || timestamp,
     updatedAt: timestamp,
     questionCount: bank.questionCount || 0,
+    category: bank.category || '',
+    categoryName: bank.categoryName || '',
     importMode: bank.importMode || '',
     aiCompletionStatus: bank.aiCompletionStatus || '',
     aiCompletionMissingCount: Number(bank.aiCompletionMissingCount) || 0,

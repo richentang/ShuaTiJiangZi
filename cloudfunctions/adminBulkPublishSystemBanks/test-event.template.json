@@ -1,0 +1,23 @@
+{
+  "payload": {
+    "dryRun": true,
+    "keepCreatorOpenId": true,
+    "items": [
+      {
+        "bankId": "bank_1711111111111_1001",
+        "category": "hot",
+        "categoryName": "热门"
+      },
+      {
+        "bankId": "bank_1711111111111_1002",
+        "category": "software",
+        "categoryName": "软件工程"
+      },
+      {
+        "bankId": "bank_1711111111111_1003",
+        "category": "ai",
+        "categoryName": "人工智能"
+      }
+    ]
+  }
+}

@@ -79,6 +79,17 @@ function createOptionItem(key, text) {
   }
 }
 
+function isJudgeLikeOption(option) {
+  if (!option) {
+    return false
+  }
+
+  return !!(
+    normalizeJudgeAnswer(option.key) ||
+    normalizeJudgeAnswer(option.text)
+  )
+}
+
 function extractInlineChoiceAnswer(text) {
   const source = trim(text)
   let answer = ''
@@ -174,7 +185,11 @@ function normalizeQuestionForQuiz(rawQuestion) {
     }
   }
 
-  if (optionList.length) {
+  if (optionList.length && optionList.length === 2 && optionList.every(isJudgeLikeOption)) {
+    type = questionUtil.QUESTION_TYPES.JUDGE
+    answer = normalizeJudgeAnswer(answerText || answer)
+    answerText = answer
+  } else if (optionList.length) {
     const letters = extractOptionLetters(answerText || answer)
     type = letters.length > 1 ? questionUtil.QUESTION_TYPES.MULTIPLE : questionUtil.QUESTION_TYPES.SINGLE
     answer = type === questionUtil.QUESTION_TYPES.MULTIPLE ? letters : (letters[0] || trim(answer))
@@ -347,6 +362,13 @@ function guardBankReadyForQuiz(bankId) {
   }
 
   return true
+}
+
+function cloneQuestionState(state) {
+  return Object.assign({}, state, {
+    selectedOptions: Array.isArray(state && state.selectedOptions) ? state.selectedOptions.slice() : [],
+    result: state && state.result ? Object.assign({}, state.result) : null
+  })
 }
 
 Page({
@@ -622,6 +644,72 @@ Page({
     this.setData({
       correctCount: correctCount,
       wrongCount: wrongCount
+    })
+  },
+
+  removeQuestionFromWrongMode(questionId) {
+    if (this.data.mode !== 'wrong') {
+      return
+    }
+
+    const currentQuestions = this.data.questions || []
+    const removeIndex = currentQuestions.findIndex(function (item) {
+      return item.id === questionId
+    })
+
+    if (removeIndex === -1) {
+      return
+    }
+
+    const nextQuestions = currentQuestions.filter(function (item) {
+      return item.id !== questionId
+    })
+
+    delete this.questionStateMap[questionId]
+
+    if (!nextQuestions.length) {
+      this.setData({
+        questions: [],
+        currentQuestion: null,
+        currentIndex: 0,
+        progress: 0,
+        progressText: '0 / 0',
+        userAnswer: '',
+        selectedOption: '',
+        selectedOptions: [],
+        submitted: false,
+        result: null,
+        favorite: false,
+        questionSheetItems: []
+      })
+
+      wx.showToast({
+        title: '错题已全部掌握',
+        icon: 'success'
+      })
+      return
+    }
+
+    const nextIndex = Math.min(removeIndex, nextQuestions.length - 1)
+    const nextQuestion = nextQuestions[nextIndex]
+    const nextState = cloneQuestionState(this.getQuestionState(nextQuestion))
+
+    this.setData({
+      questions: nextQuestions,
+      currentIndex: nextIndex,
+      currentQuestion: withOptionState(nextQuestion, nextState),
+      progress: nextQuestions.length ? Math.round(((nextIndex + 1) / nextQuestions.length) * 100) : 0,
+      progressText: (nextIndex + 1) + ' / ' + nextQuestions.length,
+      userAnswer: nextState.userAnswer,
+      selectedOption: nextState.selectedOption,
+      selectedOptions: nextState.selectedOptions,
+      submitted: !!nextState.submitted,
+      result: nextState.result || null,
+      currentQuestionHasAnswer: hasReferenceAnswer(nextQuestion),
+      generatingAnalysis: !!nextState.generatingAnalysis,
+      favorite: storage.isFavorite(nextQuestion.id),
+      startedAt: nextState.startedAt || Date.now(),
+      questionSheetItems: this.buildQuestionSheetItems(nextIndex)
     })
   },
 
@@ -1203,6 +1291,17 @@ Page({
       generatingAnalysis: false,
       result: result
     })
+
+    if (this.data.mode === 'wrong' && result.canJudge && result.isCorrect) {
+      wx.showToast({
+        title: '已移出错题本',
+        icon: 'success'
+      })
+
+      setTimeout(function () {
+        this.removeQuestionFromWrongMode(question.id)
+      }.bind(this), 350)
+    }
   },
 
   generateAiAnalysisLegacy() {
